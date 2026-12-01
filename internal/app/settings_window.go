@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/egoist/mygo"
+	"github.com/waygu-music-plugin/fnmusic"
 	"github.com/waygu-music-plugin/sdk/pluginapi"
 )
 
@@ -14,6 +15,13 @@ func (a *app) openSettings() {
 	}
 	if remote := a.remoteActive(); remote != nil {
 		go func() { _, _ = remote.action("settings") }()
+		return
+	}
+	if a.platformID == fnmusic.ID && a.platformWindows[a.platformID][pluginapi.MainWindow].Root != nil {
+		a.showMain()
+		if home, ok := a.platforms[a.platformID].(*fnmusic.Adapter); ok && home != nil {
+			home.Home().OpenSettings()
+		}
 		return
 	}
 	if a.platformWindows[a.platformID][pluginapi.SettingsWindow].Root == nil {

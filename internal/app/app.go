@@ -137,6 +137,7 @@ func run(registrations []appplatform.Registration, managed bool) error {
 		}
 	}
 	a := &app{cacheUsed: -1, appPlatformState: appPlatformState{platformRegistrations: registrations}}
+	startupRestore.active = true
 	if managed {
 		a.managedPlugins = make(map[string]*managedPlugin)
 		a.localPlugins = make(map[appplatform.ID]*localPlugin)
@@ -169,6 +170,7 @@ func run(registrations []appplatform.Registration, managed bool) error {
 			log.Printf("prepare MPV runtime: %v", err)
 		}
 		a.settings = loadSettings(a.platformRegistrations...)
+		syncLoginShortcut(a.settings.LaunchAtLogin)
 		a.loadPluginRegistry()
 		a.settings.applyAppearance()
 		// Before the window: on Windows it lays out its content as it is

@@ -72,6 +72,60 @@ func (h platformHost) SetLyricsPresentation(stage bool, style string, sparks boo
 	_ = s.save()
 }
 
+func (h platformHost) AppPreferences() (bool, bool, int, string, string, string) {
+	s := h.a.settings
+	return s.LaunchAtLogin, s.AutoPlayOnStart, s.AutoExpandMinutes, s.AutoExpandMode, s.AutoExpandPane, s.LastNowPlayingPane
+}
+
+func (h platformHost) SetAppPreferences(launch, autoplay bool, minutes int, mode, pane, last string) {
+	if !h.canWrite() {
+		return
+	}
+	s := h.a.settings
+	launchChanged := launch != s.LaunchAtLogin
+	s.LaunchAtLogin, s.AutoPlayOnStart = launch, autoplay
+	if minutes < 0 {
+		minutes = 0
+	}
+	if minutes > 180 {
+		minutes = 180
+	}
+	if mode != "fixed" {
+		mode = "last"
+	}
+	if pane != "rhythm" && pane != "queue" && pane != "selection" {
+		pane = "lyrics"
+	}
+	s.AutoExpandMinutes, s.AutoExpandMode, s.AutoExpandPane = minutes, mode, pane
+	if last != "" {
+		if last != "rhythm" && last != "queue" && last != "selection" {
+			last = "lyrics"
+		}
+		s.LastNowPlayingPane = last
+	}
+	if err := s.save(); err != nil {
+		h.Toast(err.Error())
+		return
+	}
+	if launchChanged {
+		syncLoginShortcut(launch)
+	}
+	if h.a.tray != nil {
+		h.a.tray.SetMenu(h.a.trayMenu())
+	}
+	h.a.redraw()
+}
+
+func (h platformHost) AutoExpandMinutes() int { return h.a.settings.AutoExpandMinutes }
+func (h platformHost) SetAutoExpand(minutes int, mode, pane string) {
+	launch, autoplay, _, _, _, last := h.AppPreferences()
+	h.SetAppPreferences(launch, autoplay, minutes, mode, pane, last)
+}
+func (h platformHost) RememberNowPlayingPane(pane string) {
+	launch, autoplay, minutes, mode, fixed, _ := h.AppPreferences()
+	h.SetAppPreferences(launch, autoplay, minutes, mode, fixed, pane)
+}
+
 func (h platformHost) DecodedArtwork(url string, size int, blurred bool) pluginapi.DecodedArtwork {
 	if h.a.art == nil {
 		return nil

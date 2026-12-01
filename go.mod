@@ -19,6 +19,10 @@ require (
 	golang.org/x/sys v0.48.0
 )
 
+// The bundled Feiniu plugin is vendored so the app can ship its own song
+// deletion flow while the change is offered upstream.
+replace github.com/waygu-music-plugin/fnmusic => ./third_party/fnmusic
+
 require (
 	github.com/ProtonMail/go-crypto v1.4.1 // indirect
 	github.com/cloudflare/circl v1.6.2 // indirect

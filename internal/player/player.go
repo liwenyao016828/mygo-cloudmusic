@@ -419,6 +419,72 @@ func (p *Player) CurrentArtwork() []byte { return p.cover }
 // Queue returns the tracks queued, in the order they were given.
 func (p *Player) Queue() []pluginapi.Track { return p.queue }
 
+// RemoveTracks takes tracks out of the queue, keeping the current song
+// playing or moving to the next one when it is removed, and clears the
+// player when none remain.
+func (p *Player) RemoveTracks(removed []pluginapi.Track) {
+	if len(removed) == 0 || len(p.queue) == 0 {
+		return
+	}
+	gone := make(map[trackIdentity]bool, len(removed))
+	for i := range removed {
+		gone[identifyTrack(p.trackOwner(&removed[i]), &removed[i])] = true
+	}
+	queue := make([]pluginapi.Track, 0, len(p.queue))
+	order := make([]int, 0, len(p.order))
+	indices := make([]int, len(p.queue))
+	for index, track := range p.queue {
+		indices[index] = -1
+		if !gone[identifyTrack(p.trackOwner(&track), &track)] {
+			indices[index] = len(queue)
+			queue = append(queue, track)
+		}
+	}
+	if len(queue) == len(p.queue) {
+		return
+	}
+	current, next, after := -1, -1, -1
+	for k, index := range p.order {
+		if indices[index] < 0 {
+			continue
+		}
+		if k == p.at {
+			current = len(order)
+		}
+		if after < 0 && k > p.at {
+			after = len(order)
+		}
+		if next < 0 && k < p.at {
+			next = len(order)
+		}
+		order = append(order, indices[index])
+	}
+	p.queue, p.order = queue, order
+	p.queueRevision++
+	if len(queue) == 0 {
+		p.endRadio()
+		p.stop(true)
+		p.gen++
+		p.at, p.track, p.playing, p.loading, p.err = -1, nil, false, false, ""
+		p.cover, p.lyrics, p.lyricsLoaded = nil, nil, false
+		p.pending = 0
+		p.sync()
+		return
+	}
+	if current >= 0 {
+		p.at = current
+		p.notifyChanged()
+		return
+	}
+	if after >= 0 {
+		next = after
+	}
+	if next < 0 {
+		next = 0
+	}
+	p.load(next)
+}
+
 // Playing reports the renderer state during a cast and playback intent locally.
 func (p *Player) Playing() bool {
 	if p.IsCasting() {
@@ -818,6 +884,15 @@ func (p *Player) applyGain() {
 			p.rgDB, p.rgMode, p.rgSet = db, mode, true
 		}
 	}
+}
+
+// Start begins playback when it is paused, without changing a track that is
+// already loading or playing.
+func (p *Player) Start() {
+	if p.Playing() {
+		return
+	}
+	p.TogglePlay()
 }
 
 // normPreamp is the extra gain normalized tracks get on top of their

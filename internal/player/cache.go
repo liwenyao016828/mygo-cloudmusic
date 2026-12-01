@@ -330,8 +330,18 @@ func (c *Cache) songs() []cachedSong {
 
 func (c *Cache) listSongs() ([]cachedSong, error) {
 	entries, err := os.ReadDir(c.dir)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
+	if err != nil {
+		// A cache directory that has not been created yet is empty. Anything
+		// else, such as a cache path that is a file, is a real failure. On
+		// Windows, ReadDir reports both as os.ErrNotExist, so stat to tell
+		// them apart instead of hiding a cache that cannot be read.
+		if info, statErr := os.Stat(c.dir); statErr == nil && !info.IsDir() {
+			return nil, err
+		}
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, err
 	}
 	firstErr := err
 	var out []cachedSong

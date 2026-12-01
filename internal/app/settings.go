@@ -14,10 +14,26 @@ import (
 
 type desktopLyricsSettings = pluginapi.DesktopLyricsPreferences
 
+type appPlaybackSettings interface {
+	AutoExpandMinutes() int
+	SetAutoExpand(minutes int, mode, pane string)
+	RememberNowPlayingPane(pane string)
+}
+
 // settings are the listener's choices, kept in settings.json in the user
 // data directory.
 type settings struct {
 	platformSettings
+	// LaunchAtLogin starts the app when the listener logs in. The host
+	// keeps the login shortcut in sync with this choice.
+	LaunchAtLogin bool `json:"launchAtLogin,omitempty"`
+	// AutoPlayOnStart resumes the saved queue after startup instead of
+	// leaving it paused.
+	AutoPlayOnStart       bool   `json:"autoPlayOnStart,omitempty"`
+	AutoExpandMinutes     int    `json:"autoExpandMinutes,omitempty"`
+	AutoExpandMode        string `json:"autoExpandMode,omitempty"`
+	AutoExpandPane        string `json:"autoExpandPane,omitempty"`
+	LastNowPlayingPane    string `json:"lastNowPlayingPane,omitempty"`
 	DesktopLyricsColor    string `json:"desktopLyricsColor,omitempty"`
 	StatusLyrics          bool   `json:"statusLyrics,omitempty"`
 	TaskbarLyricsFontSize int    `json:"taskbarLyricsFontSize,omitempty"`

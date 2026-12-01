@@ -19,8 +19,9 @@ import (
 	"waygu-music/internal/githubdownload"
 )
 
-const updateRepo = "https://github.com/vicnoah/mygo-cloudmusic/releases/"
-const updateKey = "j48t3n7ieAE6ZSiAqdQVpQWSdlsg1BPoxwym3bXqXJ8="
+const updateGitHub = "liwenyao016828/mygo-cloudmusic"
+const updateRepo = "https://github.com/" + updateGitHub + "/releases/"
+const updateKey = "HHQCkGnOcMr/oZLqs3Gl1k2q4yZil3Wl8mfw6H0cy8M="
 
 type updateFile struct {
 	URL       string `json:"url"`
@@ -67,7 +68,7 @@ func (s *githubUpdateSource) Manifest(ctx context.Context, pre bool) (io.ReadClo
 				Draft      bool   `json:"draft"`
 				Prerelease bool   `json:"prerelease"`
 			}
-			_, err := s.read(ctx, fmt.Sprintf("https://api.github.com/repos/vicnoah/mygo-cloudmusic/releases?per_page=100&page=%d", page), 64<<20, func(b []byte) error { return json.Unmarshal(b, &releases) })
+			_, err := s.read(ctx, fmt.Sprintf("https://api.github.com/repos/%s/releases?per_page=100&page=%d", updateGitHub, page), 64<<20, func(b []byte) error { return json.Unmarshal(b, &releases) })
 			if err != nil {
 				return nil, err
 			}

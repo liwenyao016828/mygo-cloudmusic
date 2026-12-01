@@ -75,11 +75,24 @@ func (a *app) windowRoot(id pluginapi.WindowID) func(*ui.Context) {
 		if id == pluginapi.MainWindow && a.hasPluginManager() {
 			c.OnShortcut(ui.Cmd|ui.Shift, ui.KeyP, a.openPluginManager)
 		}
-		if root := a.platformWindows[a.platformID][id].Root; root != nil {
-			// A reused window must not carry widget input into a different
-			// activation just because both roots use the same widget keys.
-			c.Root().Key(a.platformGeneration)
-			root(c)
+		root := a.platformWindows[a.platformID][id].Root
+		if root == nil {
+			return
 		}
+		if id == pluginapi.SettingsWindow {
+			ui.Column(c).Fill().Children(func() {
+				a.hostSettingsSection(c)
+				ui.Column(c).Grow(1).Shrink(1).Children(func() { a.platformRoot(c, root) })
+			})
+			return
+		}
+		a.platformRoot(c, root)
 	}
+}
+
+func (a *app) platformRoot(c *ui.Context, root func(*ui.Context)) {
+	// A reused window must not carry widget input into a different
+	// activation just because both roots use the same widget keys.
+	c.Root().Key(a.platformGeneration)
+	root(c)
 }

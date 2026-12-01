@@ -2,12 +2,12 @@
   "name": "Wagyu Music",
   "identifier": "dev.egoist.cloudmusic",
   "slug": "wagyu-music",
-  "version": "0.2.39",
+  "version": "0.2.40",
   "urlSchemes": ["wagyu-music"],
   "out": "build",
   "updates": {
-    "publicKey": "j48t3n7ieAE6ZSiAqdQVpQWSdlsg1BPoxwym3bXqXJ8=",
-    "github": "vicnoah/mygo-cloudmusic"
+    "publicKey": "HHQCkGnOcMr/oZLqs3Gl1k2q4yZil3Wl8mfw6H0cy8M=",
+    "github": "liwenyao016828/mygo-cloudmusic"
   },
   "macos": {
     "icon": "icon/AppIcon.icon",

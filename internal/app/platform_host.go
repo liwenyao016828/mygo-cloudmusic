@@ -201,6 +201,7 @@ type sharedPlayer struct {
 		Queue() []appplatform.Track
 		PlayOrder() ([]int, int)
 		PlayQueue([]appplatform.Track, int)
+		RemoveTracks([]appplatform.Track)
 		AppendQueue([]appplatform.Track)
 		PlayList([]appplatform.Track, int, appplatform.QueueFeed)
 		PlayRadio(string, []appplatform.Track, appplatform.QueueFeed)
@@ -217,6 +218,11 @@ func (p sharedPlayer) Loading() bool               { return p.p.Loading() }
 func (p sharedPlayer) Err() string                 { return p.p.Err() }
 func (p sharedPlayer) Queue() []appplatform.Track  { return p.p.Queue() }
 func (p sharedPlayer) PlayOrder() ([]int, int)     { return p.p.PlayOrder() }
+func (p sharedPlayer) RemoveTracks(t []appplatform.Track) {
+	if allowedWrite(p.write) && p.owns(t) {
+		p.p.RemoveTracks(t)
+	}
+}
 func (p sharedPlayer) TogglePlay() {
 	if allowedWrite(p.write) {
 		p.p.TogglePlay()

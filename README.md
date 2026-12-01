@@ -2,7 +2,7 @@
 
 用 Go 和 [MyGo](https://github.com/egoist/mygo) 写的第三方桌面音乐客户端，原生界面，无 WebView。
 
-**[插件网站 · 浏览与安装](https://vicnoah.github.io/mygo-cloudmusic/plugins/)** · [下载肥牛音乐](https://github.com/vicnoah/mygo-cloudmusic/releases/latest) · [项目官网](https://vicnoah.github.io/mygo-cloudmusic/)
+**[插件网站 · 浏览与安装](https://vicnoah.github.io/mygo-cloudmusic/plugins/)** · [下载肥牛音乐](https://github.com/liwenyao016828/mygo-cloudmusic/releases/latest) · [项目官网](https://vicnoah.github.io/mygo-cloudmusic/)
 
 宿主默认内置 **飞牛音乐（FN Music）**。**Songloft**、**Navidrome / Jellyfin / Gonic 等 Subsonic 兼容服务**及其它音乐平台可通过托盘的「插件管理」单独安装、更新与回退。各平台分别管理账号、歌单、收藏和音质等平台专属设置。
 

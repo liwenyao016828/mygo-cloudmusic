@@ -20,6 +20,50 @@ func TestPlayEmptyQueue(t *testing.T) {
 	}
 }
 
+// Deleting the song playing moves to the next one, and deleting the rest
+// clears the player instead of leaving a song that no longer exists.
+func TestRemoveTracksKeepsPlaybackGoing(t *testing.T) {
+	p := &Player{at: -1, post: func(func()) {}}
+	p.Cue([]pluginapi.Track{
+		{ID: 1, Name: "一", Duration: 600000},
+		{ID: 2, Name: "二", Duration: 600000},
+		{ID: 3, Name: "三", Duration: 600000},
+	})
+	p.at, p.track = 1, &p.queue[1]
+	p.RemoveTracks([]pluginapi.Track{{ID: 2}})
+	if cur := p.Current(); cur == nil || cur.ID != 3 {
+		t.Fatalf("current after deleting the playing song = %+v", cur)
+	}
+	if q := p.Queue(); len(q) != 2 || q[0].ID != 1 || q[1].ID != 3 {
+		t.Fatalf("queue after delete = %+v", q)
+	}
+	p.RemoveTracks([]pluginapi.Track{{ID: 1}})
+	if cur := p.Current(); cur == nil || cur.ID != 3 {
+		t.Fatalf("deleting an earlier song restarted %+v", cur)
+	}
+	p.RemoveTracks([]pluginapi.Track{{ID: 3}})
+	if cur := p.Current(); cur != nil || len(p.Queue()) != 0 {
+		t.Fatalf("after deleting every song: current=%+v queue=%+v", cur, p.Queue())
+	}
+}
+
+// Deleting from a shuffled queue preserves its display order and playback order.
+func TestRemoveTracksPreservesShuffledQueue(t *testing.T) {
+	p := &Player{at: -1}
+	p.Cue([]pluginapi.Track{{ID: 1}, {ID: 2}, {ID: 3}, {ID: 4}})
+	p.shuffle, p.order, p.at, p.track = true, []int{2, 0, 3, 1}, 1, &p.queue[0]
+	p.RemoveTracks([]pluginapi.Track{{ID: 3}})
+	for index, track := range p.Queue() {
+		if track.ID != []int64{1, 2, 4}[index] {
+			t.Fatalf("queue reordered after deletion: %+v", p.Queue())
+		}
+	}
+	order, at := p.PlayOrder()
+	if len(order) != 3 || order[0] != 0 || order[1] != 2 || order[2] != 1 || at != 0 || p.Current().ID != 1 {
+		t.Fatalf("lost shuffled order or current song: order=%v at=%d current=%+v", order, at, p.Current())
+	}
+}
+
 // silence is a long song of nothing.
 type silence struct{}
 

@@ -132,6 +132,7 @@ func (r pluginReverse) apply(in PluginHostCall, reply *PluginHostReply) error {
 			return platformrpc.Failure{Code: "invalid-queue"}
 		}
 		p.Restore(*in.Session)
+		a.finishStartupRestore()
 	case "radio-attach":
 		p.AttachRadio(in.Text, r.feed(in))
 	case "audio-open":

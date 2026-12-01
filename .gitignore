@@ -1,4 +1,5 @@
 /build/
+/.cache/
 /.mygo/
 mygo_windows_*.syso
 /netease-music-mygo

@@ -1,6 +1,6 @@
 # 发布 Wagyu Music
 
-宿主在 [vicnoah/mygo-cloudmusic](https://github.com/vicnoah/mygo-cloudmusic) 发版。SDK、内置飞牛和外置插件在 [waygu-music-plugin](https://github.com/waygu-music-plugin) 分别发布。
+宿主在 [liwenyao016828/mygo-cloudmusic](https://github.com/liwenyao016828/mygo-cloudmusic) 发版。SDK、内置飞牛和外置插件在 [waygu-music-plugin](https://github.com/waygu-music-plugin) 分别发布。
 
 ## 插件
 

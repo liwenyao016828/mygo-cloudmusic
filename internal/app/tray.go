@@ -151,6 +151,16 @@ func (a *app) trayMenu() *mygo.Menu {
 			})
 		}
 		items = append(items,
+			&mygo.MenuItem{
+				Label: "开机启动", Type: mygo.MenuItemCheckbox, Checked: a.settings.LaunchAtLogin,
+				Click: click(func() { a.applyTrayPreferences(!a.settings.LaunchAtLogin, a.settings.AutoPlayOnStart) }),
+			},
+			&mygo.MenuItem{
+				Label: "启动后播放音乐", Type: mygo.MenuItemCheckbox, Checked: a.settings.AutoPlayOnStart,
+				Click: click(func() { a.applyTrayPreferences(a.settings.LaunchAtLogin, !a.settings.AutoPlayOnStart) }),
+			},
+		)
+		items = append(items,
 			mygo.Separator(),
 			&mygo.MenuItem{Label: "播放/暂停", Click: click(a.pl.TogglePlay)},
 			&mygo.MenuItem{Label: "上一首", Click: click(a.pl.Prev)},
