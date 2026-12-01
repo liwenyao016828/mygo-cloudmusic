@@ -5,6 +5,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -185,6 +186,9 @@ func TestSettingsWindowFrameWithBuiltinPlugin(t *testing.T) {
 
 // The Windows login shortcut points at the running executable and can be removed.
 func TestWindowsLoginShortcutLifecycle(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows login shortcut is only available on Windows")
+	}
 	dir := t.TempDir()
 	path := filepath.Join(dir, "肥牛音乐.lnk")
 	install := func() (string, error) { return path, nil }
