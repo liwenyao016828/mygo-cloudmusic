@@ -2,6 +2,7 @@ package fnmusic
 
 import (
 	"context"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -9,7 +10,7 @@ import (
 	"github.com/waygu-music-plugin/sdk/pluginapi"
 )
 
-const appName = "肥牛音乐"
+const appName = "音乐"
 
 // Start creates the Feiniu instance and registers its native windows.
 func Start(start pluginapi.Startup) pluginapi.Adapter {
@@ -31,17 +32,20 @@ func Start(start pluginapi.Startup) pluginapi.Adapter {
 			}
 		}
 	}
+	var continuity pluginapi.PlaybackContinuity
 	start.RegisterLifecycle(pluginapi.Lifecycle{
-		Activate: func(ctx context.Context, _ pluginapi.PlaybackContinuity) {
+		Activate: func(ctx context.Context, c pluginapi.PlaybackContinuity) {
 			adapter.home.scope = ctx
 			adapter.state.activate(ctx)
 			adapter.home.ResetNavigation(Route{Page: PageLibrary})
+			continuity = c
 		},
 		Ready: func(event pluginapi.Activation) {
 			if event.Main != nil {
 				adapter.home.fullscreen.bind(event.Main, adapter.home.host.Invalidate)
 			}
 			adapter.connectOnActivation(event)
+			restoreStartupSession(adapter, event, continuity)
 		},
 		Deactivate: func(switching bool) {
 			adapter.home.CloseTransient()
@@ -101,4 +105,45 @@ func Start(start pluginapi.Startup) pluginapi.Adapter {
 func (h *Home) settingsWindow(c *ui.Context) {
 	h.openSettingsPage()
 	h.mainWindow(c)
+}
+
+// restoreStartupSession brings back the queue left at shutdown once the
+// cold-start connection can play it, so automatic playback is not lost to
+// the first stream resolve racing the sign-in.
+func restoreStartupSession(adapter *Adapter, event pluginapi.Activation, continuity pluginapi.PlaybackContinuity) {
+	if !event.ColdStart || continuity == nil {
+		return
+	}
+	restore := func() {
+		if event.Context.Err() != nil {
+			return
+		}
+		if session, ok := continuity.LoadSession(); ok {
+			continuity.Restore(session)
+		}
+	}
+	if !adapter.runtime.Configured() || adapter.state.Connected() {
+		restore()
+		return
+	}
+	go func() {
+		ticker := time.NewTicker(200 * time.Millisecond)
+		defer ticker.Stop()
+		timeout := time.NewTimer(20 * time.Second)
+		defer timeout.Stop()
+		for {
+			select {
+			case <-event.Context.Done():
+				return
+			case <-timeout.C:
+				adapter.home.host.Post(restore)
+				return
+			case <-ticker.C:
+				if adapter.state.Connected() {
+					adapter.home.host.Post(restore)
+					return
+				}
+			}
+		}
+	}()
 }

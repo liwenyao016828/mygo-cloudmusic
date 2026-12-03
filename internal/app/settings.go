@@ -55,6 +55,12 @@ type settings struct {
 	Quality string `json:"quality"`
 	// Appearance is light, dark, or system to follow the system.
 	Appearance string `json:"appearance"`
+	// Material is the window material: empty for the plugin's own, or
+	// glass, acrylic, mica or none for the listener's global choice.
+	Material string `json:"material,omitempty"`
+	// TrayHinted says the app told the listener where Windows keeps new
+	// notification-area icons, once, so it does not repeat every launch.
+	TrayHinted bool `json:"trayHinted,omitempty"`
 	// Smoke makes the progress bars comets trailing smoke as music plays,
 	// for a few percent of a core: the listener turns it on.
 	Smoke bool `json:"smoke"`
@@ -130,13 +136,12 @@ func settingsPath() (string, error) {
 	return filepath.Join(dir, "settings.json"), nil
 }
 
-// oldNames are what the app was called before it took its bundle's name,
+// oldNames are what this app was called before it took its bundle's name,
 // and kept its data under, newest first. It was "网易云音乐" before it was
-// "MyGo 云音乐"; the first builds under the new name wrote "肥牛音乐" on
-// Windows and macOS, and "wagyu-music" on Linux, before the folders were
-// pinned to "Wagyu Music". A listener who came from any of them keeps their
-// login, settings and where playback was left.
-var oldNames = []string{"肥牛音乐", "wagyu-music", "MyGo 云音乐", "网易云音乐"}
+// "MyGo 云音乐". "肥牛音乐" and "Wagyu Music" are deliberately absent: they
+// are the sibling app, which stays installed beside this one. Its data is
+// copied, not moved, by inheritOldApp.
+var oldNames = []string{"wagyu-music", "MyGo 云音乐", "网易云音乐"}
 
 // moveOldData moves the user data and the song cache kept under the old
 // names to the directories of the app's name, unless those hold something

@@ -8,6 +8,12 @@ import (
 	"waygu-music/internal/githubdownload"
 )
 
+// autoUpdates turns the update plugin on. It is off because this app's
+// releases share a repository with the sibling app, whose updater would
+// read this app's manifest. Turn it on once it has a release channel of
+// its own.
+const autoUpdates = false
+
 // The update plugin's check and preferences, which tests swap: they don't
 // use the plugin, whose functions panic without it.
 var (

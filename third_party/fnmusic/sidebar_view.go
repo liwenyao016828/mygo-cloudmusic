@@ -5,6 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/waygu-music-plugin/fnmusic/uikit"
 	"github.com/waygu-music-plugin/sdk/pluginapi"
 )
 
@@ -108,7 +109,7 @@ func (h *Home) accountRow(c *ui.Context, username, status string, actions []Acco
 	}
 	pop := popoverColors(p.dark)
 	ui.PopoverBase(c.Key("platform-account-menu"), b, &h.accountOpen, func(panel ui.Element) {
-		panel.AttachTo(b, ui.AnchorTopStart, ui.AnchorBottomStart).Margin(0, 0, 6, 0).Padding(5).Gap(1).
+		panel.AttachTo(b, ui.AnchorBottomStart, ui.AnchorTopStart).Margin(6, 0, 0, 0).Padding(5).Gap(1).
 			Radius(12).Background(pop.fill).Border(0.5, pop.edge).Shadow(0, 8, 24, -4, ui.RGBA(0, 0, 0, 0.2)).
 			Role(ui.RoleMenu).FocusGroup(ui.Vertical).Label("账户").TransformOrigin(0.5, 1).
 			Transition(ui.ElementTransition{Animation: &ui.Snappy, Enter: &ui.Motion{Scale: 0.96, Y: 4}, Exit: &ui.Motion{Scale: 0.98}})
@@ -122,6 +123,51 @@ func (h *Home) accountRow(c *ui.Context, username, status string, actions []Acco
 			item := menuItem(c, action.Icon, action.Label, action.Shortcut)
 			if action.Danger {
 				item.TextColor(p.accent)
+			}
+			if item.Clicked() {
+				h.accountOpen = false
+				if action.Action != nil {
+					action.Action()
+				}
+			}
+		}
+	})
+}
+
+func (h *Home) accountButton(c *ui.Context, username, status string, actions []AccountAction) {
+	colors := paletteFor(c.Theme())
+	button := ui.ButtonBase(c.Key("platform-account")).Height(36).PaddingX(uikit.Space2).
+		Gap(uikit.Space2).AlignItems(ui.Center).Radius(uikit.RadiusControl).
+		Label("账户：" + username).Tooltip(username).Expanded(h.accountOpen)
+	if button.Hovered() || h.accountOpen {
+		button.Background(colors.hover)
+	}
+	button.Children(func() {
+		ui.Text(c, "飞牛音乐").FontSize(18).FontWeight(uikit.WeightSemi).SingleLine().TextColor(colors.text)
+		ui.Icon(c, iconDown).Size(12, 12).TextColor(colors.muted)
+	})
+	button.OnClick(func() { h.accountOpen = !h.accountOpen })
+	pop := popoverColors(colors.dark)
+	ui.PopoverBase(c.Key("platform-account-menu"), button, &h.accountOpen, func(panel ui.Element) {
+		panel.AttachTo(button, ui.AnchorBottomStart, ui.AnchorTopStart).Margin(6, 0, 0, 0).Padding(5).Gap(1).
+			Radius(uikit.RadiusCard).Background(pop.fill).Border(0.5, pop.edge).Shadow(0, 8, 24, -4, ui.RGBA(0, 0, 0, 0.2)).
+			Role(ui.RoleMenu).FocusGroup(ui.Vertical).Label("账户").TransformOrigin(0.5, 1).
+			Transition(ui.ElementTransition{Animation: &ui.Snappy, Enter: &ui.Motion{Scale: 0.96, Y: 4}, Exit: &ui.Motion{Scale: 0.98}})
+		panel.Width(220)
+		ui.Column(c).Padding(8, 8, 6, 8).Gap(2).Children(func() {
+			ui.Text(c, username).FontSize(13).FontWeight(600).SingleLine()
+			if status != "" {
+				ui.Text(c, status).FontSize(11.5).TextColor(colors.faint).SingleLine()
+			}
+		})
+		ui.Box(c).Height(0.5).Margin(4, 8).Background(pop.edge)
+		for i, action := range actions {
+			if action.Separator && i > 0 {
+				ui.Box(c).Height(0.5).Margin(4, 8).Background(pop.edge)
+			}
+			item := menuItem(c, action.Icon, action.Label, action.Shortcut)
+			if action.Danger {
+				item.TextColor(colors.accent)
 			}
 			if item.Clicked() {
 				h.accountOpen = false

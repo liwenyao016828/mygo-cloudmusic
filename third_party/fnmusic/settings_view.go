@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/waygu-music-plugin/fnmusic/uikit"
 	"github.com/waygu-music-plugin/sdk/desktop"
 
 	"github.com/waygu-music-plugin/sdk/pluginapi"
@@ -16,19 +17,21 @@ func (h *Home) desktopSettings(c *ui.Context) {
 	if message := h.host.TakeToast(); message != "" {
 		c.Toast(message)
 	}
-	p := paletteFor(c.Theme())
 	state := h.host.DesktopSettings()
 	s := &state.Preferences
 	apply := func() { h.host.ApplyDesktopPreferences(*s) }
-	group := func(title string, rows func()) { settingsCard(c, title, rows) }
+	group := func(title string, rows func()) {
+		category := h.settingsCategory
+		if category == "" {
+			category = "通用"
+		}
+		sections := map[string]string{"桌面歌词": "歌词", "歌词": "歌词", "缓存": "缓存", "外观": "外观", "应用图标": "外观", "刘海播放器": "外观", "实验性功能": "外观", "高级音频与硬件解码": "音频", "更新": "关于", "关于": "关于"}
+		if sections[title] == category {
+			settingsCard(c, title, rows)
+		}
+	}
 	row := func(key, label, desc string, control func()) {
-		ui.Row(c.Key(key)).Padding(12, 16).Gap(16).AlignItems(ui.Center).MinHeight(48).Children(func() {
-			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(3).Children(func() {
-				ui.Text(c, label).FontSize(13.5).FontWeight(500)
-				if desc != "" {
-					ui.Text(c, desc).FontSize(12).TextColor(p.muted)
-				}
-			})
+		uikit.SettingsRow(c, uikit.Theme{}.Palette(c.Theme()), key, label, desc, func() {
 			control()
 		})
 	}
@@ -108,6 +111,25 @@ func (h *Home) desktopSettings(c *ui.Context) {
 				apply()
 			}
 		})
+		if m, ok := h.host.(interface {
+			Material() string
+			SetMaterial(string)
+		}); ok {
+			row("shared-material", "窗口材质", "全局生效，含播放栏。玻璃最通透，亚克力次之，Mica 最淡；Windows 11 才显示系统材质", func() {
+				ui.Row(c).Gap(4).Children(func() {
+					for _, choice := range []struct{ label, value string }{{"默认", ""}, {"玻璃", "glass"}, {"亚克力", "acrylic"}, {"Mica", "mica"}, {"关闭", "none"}} {
+						label := choice.label
+						if m.Material() == choice.value {
+							label = "✓ " + label
+						}
+						button := ui.Button(c.Key("material-"+choice.label), label).Label("材质 " + choice.label)
+						if button.Clicked() {
+							m.SetMaterial(choice.value)
+						}
+					}
+				})
+			})
+		}
 	})
 	if runtime.GOOS == "darwin" {
 		group("应用图标", func() {

@@ -10,26 +10,26 @@ import (
 )
 
 // appName is what the app calls itself in its interface, in Chinese. MyGo
-// names it "Wagyu Music" instead: the executable, the bundle and the
-// folders under the user's data, in ASCII, while macOS and Windows show
-// the Chinese name from the bundle's Info.plist and windows.displayName.
-const appName = "肥牛音乐"
+// names it "Music" instead: the executable, the bundle and the folders
+// under the user's data, in ASCII, while macOS and Windows show the
+// Chinese name from the bundle's Info.plist and windows.displayName.
+const appName = "音乐"
 
 // dataName is the name of the app's folders under the user's data, in
 // ASCII, as macOS and Windows would otherwise name them in Chinese: there
 // App.Name reads the bundle's CFBundleName and the executable's
 // ProductName, which are the display name.
-const dataName = "Wagyu Music"
+const dataName = "Music"
 
 // useDataPaths keeps the settings, the song cache and the logs under
-// dataName, and the development app's under "Wagyu Music Dev", apart from
+// dataName, and the development app's under "Music Dev", apart from
 // the installed app's. It must run before anything reads them, and before
 // moveOldData.
 func useDataPaths() {
 	name := dataName
 	if exe, err := os.Executable(); err == nil {
-		// The development app's executable is "Wagyu Music Dev.exe" on
-		// Windows, "Wagyu Music Dev" in its bundle, and "wagyu-music-dev"
+		// The development app's executable is "Music Dev.exe" on
+		// Windows, "Music Dev" in its bundle, and "music-dev"
 		// on Linux. The display name is the same in both, so tell them
 		// apart by the executable.
 		base := strings.ToLower(strings.TrimSuffix(filepath.Base(exe), filepath.Ext(exe)))

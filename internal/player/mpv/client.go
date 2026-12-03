@@ -248,7 +248,7 @@ func initializeInstance(library cFuncs, options map[string]string, stage func(st
 	// Default options: audio only, no video decoding, stay idle
 	setOption("video", "no")
 	setOption("idle", "yes")
-	setOption("audio-client-name", "肥牛音乐")
+	setOption("audio-client-name", "音乐")
 	setOption("prefetch-playlist", "yes")
 
 	// Demuxer buffering for network resilience

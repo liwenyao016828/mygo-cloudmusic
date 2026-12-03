@@ -19,13 +19,13 @@ import (
 func desktopApplicationID() string {
 	switch runtime.GOOS {
 	case "windows":
-		return "Egoist.WagyuMusic"
+		return "Liwenyao.Music"
 	case "linux":
 		if path, err := os.Executable(); err == nil {
 			return filepath.Base(path)
 		}
 	case "darwin":
-		return "dev.egoist.cloudmusic"
+		return "dev.liwenyao.music"
 	}
 	return ""
 }

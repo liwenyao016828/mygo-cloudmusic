@@ -17,8 +17,12 @@ func loginShortcutPath() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "AppData", "Roaming", "Microsoft", "Windows", "Start Menu", "Programs", "Startup", "肥牛音乐.lnk"), nil
+	return filepath.Join(dir, "AppData", "Roaming", "Microsoft", "Windows", "Start Menu", "Programs", "Startup", "音乐.lnk"), nil
 }
+
+// loginShortcutPathFunc finds the login shortcut. Tests replace it so they
+// never touch the listener's real Startup folder.
+var loginShortcutPathFunc = loginShortcutPath
 
 func setWindowsLoginShortcut(enabled bool, install func() (string, error)) error {
 	if !enabled {
@@ -50,13 +54,15 @@ func setWindowsLoginShortcut(enabled bool, install func() (string, error)) error
 	return command.Run()
 }
 
-func syncLoginShortcut(enabled bool) {
+func syncLoginShortcut(enabled bool) error {
 	if runtime.GOOS != "windows" {
-		return
+		return nil
 	}
-	if err := setWindowsLoginShortcut(enabled, loginShortcutPath); err != nil {
+	if err := setWindowsLoginShortcut(enabled, loginShortcutPathFunc); err != nil {
 		log.Printf("startup shortcut: %v", err)
+		return err
 	}
+	return nil
 }
 
 func (a *app) applyTrayPreferences(launchAtLogin, autoPlayOnStart bool) {
@@ -65,15 +71,21 @@ func (a *app) applyTrayPreferences(launchAtLogin, autoPlayOnStart bool) {
 	next.AutoPlayOnStart = autoPlayOnStart
 	if err := next.save(); err != nil {
 		log.Printf("startup preferences: %v", err)
+		a.toast = "保存设置失败：" + err.Error()
+		a.redraw()
 		return
 	}
-	if launchAtLogin != a.settings.LaunchAtLogin {
-		syncLoginShortcut(launchAtLogin)
+	// The switch row has already written the new value into a.settings
+	// before this runs, so the old value can't be compared: syncing is
+	// idempotent, so always bring the shortcut in line with the choice.
+	if err := syncLoginShortcut(launchAtLogin); err != nil {
+		a.toast = "开机启动设置失败：" + err.Error()
 	}
 	a.settings = next
 	if a.tray != nil {
 		a.tray.SetMenu(a.trayMenu())
 	}
+	a.redraw()
 }
 
 var startupRestore struct{ active bool }
@@ -95,13 +107,13 @@ func (a *app) hostSettingsSection(c *ui.Context) {
 		ui.Text(c, "通用").FontSize(12).FontWeight(600).TextColor(t.TextMuted).Margin(0, 4, 4, 4)
 		ui.Column(c.Key("host-general")).FillWidth().Radius(12).Background(t.Background).Border(1, t.Border).
 			Dividers(1, t.Border).Children(func() {
-			hostSwitchRow(c, "host-launch-at-login", "开机启动", "登录 Windows 时自动打开肥牛音乐", &a.settings.LaunchAtLogin, func() {
+			hostSwitchRow(c, "host-launch-at-login", "开机启动", "登录 Windows 时自动打开音乐", &a.settings.LaunchAtLogin, func() {
 				a.applyTrayPreferences(a.settings.LaunchAtLogin, a.settings.AutoPlayOnStart)
-				})
-			hostSwitchRow(c, "host-auto-play", "启动后播放音乐", "打开肥牛音乐时，从上次暂停的位置继续播放", &a.settings.AutoPlayOnStart, func() {
-				a.applyTrayPreferences(a.settings.LaunchAtLogin, a.settings.AutoPlayOnStart)
-				})
 			})
+			hostSwitchRow(c, "host-auto-play", "启动后播放音乐", "打开音乐时，从上次暂停的位置继续播放", &a.settings.AutoPlayOnStart, func() {
+				a.applyTrayPreferences(a.settings.LaunchAtLogin, a.settings.AutoPlayOnStart)
+			})
+		})
 	})
 }
 

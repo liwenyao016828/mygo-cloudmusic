@@ -209,7 +209,7 @@ func (a *app) pluginLinkDialog(c *ui.Context, p pluginManagerColors, width float
 			ui.Text(c, name+" · v"+review.Release.Version).FontSize(15).FontWeight(650).Wrap()
 			ui.Text(c, "适配当前设备 · "+runtime.GOOS+"/"+runtime.GOARCH).FontSize(12).TextColor(p.muted)
 			if review.Source.Catalog == platformcatalog.OfficialCatalog {
-				ui.Text(c, "肥牛音乐官方发布").FontSize(12).TextColor(p.accent)
+				ui.Text(c, "音乐官方发布").FontSize(12).TextColor(p.accent)
 			} else {
 				fingerprint := sha256.Sum256(review.Source.TrustedKey)
 				ui.Text(c, fmt.Sprintf("社区发布 · 签名指纹 %x", fingerprint[:8])).FontSize(12).TextColor(p.muted).Wrap()

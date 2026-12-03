@@ -107,8 +107,13 @@ func (h platformHost) SetAppPreferences(launch, autoplay bool, minutes int, mode
 		h.Toast(err.Error())
 		return
 	}
+	// The settings page reads its values back through AppPreferences on
+	// every frame, so the host's copy must hold the new choice at once.
+	h.a.settings = s
 	if launchChanged {
-		syncLoginShortcut(launch)
+		if err := syncLoginShortcut(launch); err != nil {
+			h.Toast("开机启动设置失败：" + err.Error())
+		}
 	}
 	if h.a.tray != nil {
 		h.a.tray.SetMenu(h.a.trayMenu())
@@ -261,6 +266,7 @@ func (p playbackContinuity) ownsTracks(tracks []pluginapi.Track) bool {
 func (p playbackContinuity) Restore(s pluginapi.PlaybackSession) {
 	if p.active() && p.ownsTracks(s.Queue) {
 		p.a.pl.Restore(s)
+		p.a.finishStartupRestore()
 	}
 }
 func (p playbackContinuity) RadioFrom(name string, tracks []pluginapi.Track, feed pluginapi.QueueFeed) {

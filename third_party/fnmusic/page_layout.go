@@ -5,30 +5,43 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/waygu-music-plugin/fnmusic/uikit"
 	"github.com/waygu-music-plugin/sdk/pluginapi"
 )
 
 const (
-	sidebarWidth     = 240
-	sidebarRailWidth = 64
-	playerBarHeight  = 64
-	playerBarRadius  = 22
-	dockInset        = 12
-	pagePad          = 36
-	pageGap          = 12
-	topEdgePad       = 6
-	topBarHeight     = 40
-	buttonsHeight    = topBarHeight + topEdgePad
+	playerBarHeight = 64
+	playerBarRadius = 16
+	dockInset       = 12
+	pagePad         = 32
+	pageGap         = 12
+	topEdgePad      = 6
+	topBarHeight    = 40
+	buttonsHeight   = topBarHeight + topEdgePad
 )
 
 func (h *Home) sideWidth() float32 {
-	if h == nil || h.sidebarMode == "hidden" {
-		return 0
+	rail, sidebar := h.navigationWidths()
+	return rail + sidebar
+}
+
+func (h *Home) navigationWidths() (rail, sidebar float32) {
+	if h == nil {
+		return 0, 0
+	}
+	if h.route.Page == PageSettings {
+		return uikit.RailWidth(h.windowWidth), uikit.SidebarWidth(h.windowWidth)
+	}
+	if h.sidebarMode == "hidden" {
+		return 0, 0
 	}
 	if h.sidebarMode == "collapse" {
-		return sidebarRailWidth
+		rail = uikit.RailWidth(h.windowWidth)
 	}
-	return sidebarWidth
+	if h.sidebarMode != "collapse" {
+		sidebar = uikit.SidebarWidth(h.windowWidth)
+	}
+	return rail, sidebar
 }
 
 func (h *Home) setSidebarMode(mode string) {
@@ -36,6 +49,8 @@ func (h *Home) setSidebarMode(mode string) {
 		return
 	}
 	h.sidebarMode = mode
+	h.searchPopupOpen = false
+	h.accountOpen = false
 	if h.runtime != nil {
 		h.runtime.SetSidebarMode(mode)
 	}

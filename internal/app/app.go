@@ -67,7 +67,12 @@ func (a *app) redraw() {
 	if a.win != nil {
 		a.win.Invalidate()
 	}
-	a.desktopLyrics.Invalidate()
+	if a.settingsWin != nil {
+		a.settingsWin.Invalidate()
+	}
+	if a.desktopLyrics.Visible() {
+		a.desktopLyrics.Invalidate()
+	}
 	if a.pluginsWin != nil {
 		a.pluginsWin.Invalidate()
 	}
@@ -117,7 +122,7 @@ func Run(registrations []appplatform.Registration) error {
 
 func run(registrations []appplatform.Registration, managed bool) error {
 	// Before the lock and anything that reads them: the app's folders are
-	// named in ASCII, though it calls itself 肥牛音乐.
+	// named in ASCII, though it calls itself 音乐.
 	useDataPaths()
 	// Starting the app again, as from its shortcut while it plays from the
 	// tray, hands the launch over to the instance already running, which
@@ -145,8 +150,13 @@ func run(registrations []appplatform.Registration, managed bool) error {
 	}
 	var startupErr error
 	moveOldData()
-	a.useUpdater()
-	linkScheme := "wagyu-music"
+	inheritOldApp()
+	// Automatic updates are off while this app shares its release
+	// repository with the sibling app: see autoUpdates.
+	if autoUpdates {
+		a.useUpdater()
+	}
+	linkScheme := "music"
 	if managed {
 		dev := mygo.IsDev()
 		if dev {
@@ -170,7 +180,9 @@ func run(registrations []appplatform.Registration, managed bool) error {
 			log.Printf("prepare MPV runtime: %v", err)
 		}
 		a.settings = loadSettings(a.platformRegistrations...)
-		syncLoginShortcut(a.settings.LaunchAtLogin)
+		if err := syncLoginShortcut(a.settings.LaunchAtLogin); err != nil {
+			log.Printf("startup shortcut: %v", err)
+		}
 		a.loadPluginRegistry()
 		a.settings.applyAppearance()
 		// Before the window: on Windows it lays out its content as it is
@@ -232,7 +244,13 @@ func run(registrations []appplatform.Registration, managed bool) error {
 				return
 			}
 			e.PreventDefault()
-			if runtime.GOOS == "darwin" || a.tray != nil {
+			if runtime.GOOS == "windows" {
+				// Windows 11 puts new notification-area icons in the
+				// overflow area, where they are easy to miss. Minimizing
+				// keeps the taskbar button, so the app stays reachable
+				// even before the icon is pinned there.
+				a.win.Minimize()
+			} else if runtime.GOOS == "darwin" || a.tray != nil {
 				a.win.Hide()
 			} else {
 				mygo.App.Quit()

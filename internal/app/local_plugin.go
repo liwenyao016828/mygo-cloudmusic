@@ -63,12 +63,12 @@ func RunManaged(registrations []pluginapi.Registration) error {
 	return run(registrations, true)
 }
 
-// pluginCredentialService keeps the installed host's historical mygo.json
-// identifier when the plugin binary has its own name or package metadata.
+// pluginCredentialService keeps the installed host's mygo.json identifier
+// when the plugin binary has its own name or package metadata.
 func pluginCredentialService() *string {
 	service := ""
 	if !mygo.IsDev() {
-		service = "dev.egoist.cloudmusic"
+		service = "dev.liwenyao.music"
 	}
 	return &service
 }

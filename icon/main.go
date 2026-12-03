@@ -1,8 +1,7 @@
-// Command icon draws the app icons: the layers of AppIcon.icon, the Icon
-// Composer document that macOS 26 and later render in Liquid Glass, and
-// resources/icon.png, the same icon as macOS draws it, full-bleed for older
-// macOS and Windows; and from AppIcon-dev.icon, the same picture inverted,
-// resources/icon-dev.png, the icon of mygo dev builds.
+// Command icon draws the macOS Liquid Glass layers of AppIcon.icon and
+// AppIcon-dev.icon. The flat black-and-white PNGs Windows and Linux use,
+// and the tray artwork, come from ./icon/flat instead, so this command
+// writes only the macOS previews beside its documents.
 //
 // Run it from the repository root on a Mac with Xcode 26 or later:
 //
@@ -68,8 +67,8 @@ var icons = []struct {
 	document, output string
 	p                palette
 }{
-	{"icon/AppIcon.icon", "resources/icon.png", appPalette},
-	{"icon/AppIcon-dev.icon", "resources/icon-dev.png", devPalette},
+	{"icon/AppIcon.icon", "icon/AppIcon.png", appPalette},
+	{"icon/AppIcon-dev.icon", "icon/AppIcon-dev.png", devPalette},
 }
 
 // A record on Icon Composer's 1024-point full-bleed canvas, seen close up:

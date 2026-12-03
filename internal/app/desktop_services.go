@@ -181,20 +181,24 @@ func (h platformHost) DeleteDecoder() {
 	h.a.deleteMPV()
 }
 func (h platformHost) SetUpdateChecks(on bool) {
-	if !h.canWrite() {
+	if !h.canWrite() || !h.a.updates {
 		return
 	}
 	setUpdateChecks(on)
 	h.a.syncPluginUpdateChecks()
 }
 func (h platformHost) SetUpdateDownloads(on bool) {
-	if !h.canWrite() {
+	if !h.canWrite() || !h.a.updates {
 		return
 	}
 	setUpdateDownloads(on)
 }
 func (h platformHost) CheckForUpdates() {
 	if !h.canWrite() {
+		return
+	}
+	if !h.a.updates {
+		h.Toast("自动更新已关闭")
 		return
 	}
 	checkForUpdates()

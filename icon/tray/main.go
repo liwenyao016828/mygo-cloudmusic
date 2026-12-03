@@ -74,11 +74,9 @@ func headDist(p pt) float64 {
 
 func inside(p pt) bool {
 	d := length(sub(p, center))
-	record := d < radius && math.Abs(d-labelEdge) > labelCut/2 && d > spindle
-	head := along(tip, toPivot, headLen/2)
-	arm, shell, hub := segDist(p, pivot, head), headDist(p), length(sub(p, pivot))
-	knocked := arm < armWidth/2+gap || shell < gap || hub < pivotR+gap
-	return record && !knocked || arm < armWidth/2 || shell < 0 || hub < pivotR
+	// The flat icon's record: a disc with the spindle's hole, which reads
+	// on both a light and a dark menu bar.
+	return d < radius && d > spindle
 }
 
 // frame is the scale and offset from the square to the glyph, which fit

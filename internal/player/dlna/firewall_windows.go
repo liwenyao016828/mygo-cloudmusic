@@ -20,7 +20,7 @@ func ensureFirewallRule() {
 			return
 		}
 		cmd := exec.Command("netsh", "advfirewall", "firewall", "add", "rule",
-			"name=肥牛音乐",
+			"name=音乐",
 			"dir=in",
 			"action=allow",
 			"program="+exe,
