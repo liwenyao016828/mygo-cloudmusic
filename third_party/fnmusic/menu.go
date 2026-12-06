@@ -16,7 +16,7 @@ func (h *Home) applicationMenu() *mygo.Menu {
 			h.host.Invalidate()
 		}
 	}
-	name := "肥牛音乐"
+	name := "音乐"
 	openPage := func(route Route) func(*mygo.MenuItem, *mygo.Window) {
 		return run(func() {
 			h.host.ShowMain()
@@ -116,7 +116,7 @@ func (h *Home) trayMenu() *mygo.Menu {
 			fn()
 		}
 	}
-	name := "肥牛音乐"
+	name := "音乐"
 	lockLabel := "锁定桌面歌词"
 	if h.host.DesktopLyricsLocked() {
 		lockLabel = "解锁桌面歌词"

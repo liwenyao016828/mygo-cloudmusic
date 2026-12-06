@@ -26,9 +26,16 @@ type Home struct {
 	platformHeroSince           time.Time
 	underTop, underBottom       bool
 	rowBars                     barState
+	// theme is the theme the view resolved for the last build, which the
+	// design system's own components draw with.
+	theme *ui.Theme
+	// windowWidth and windowHeight are the size of the window the last
+	// build drew in, which the frame's columns take their size from.
+	windowWidth, windowHeight float32
 	playbackView
 
-	searchInput ui.Handle
+	searchInput     ui.Handle
+	searchPopupOpen bool
 
 	// form survives rebuilds of the settings window, as text input state must
 	// belong to the platform view rather than a local render closure.
@@ -41,6 +48,7 @@ type Home struct {
 	connectionError                     string
 	connectionGen                       uint64
 	accountOpen                         bool
+	settingsCategory                    string
 	search                              string
 	sortGen                             uint64
 	navScroll                           ui.ScrollState
@@ -232,7 +240,6 @@ func (h *Home) Content(c *ui.Context) {
 	}
 	if h.state.Connecting() {
 		h.connectionLoading(c)
-		h.dialogs(c)
 		return
 	}
 	h.syncSorts()
@@ -258,7 +265,6 @@ func (h *Home) Content(c *ui.Context) {
 	default:
 		h.listPage(c)
 	}
-	h.dialogs(c)
 }
 
 // connectionLoading keeps the selected page's layout while the session connects.

@@ -74,7 +74,7 @@ func (a *app) applyTray() {
 	switch show := showsTray(a.settings); {
 	case show && a.tray == nil:
 		icon, template := trayArtwork()
-		t, err := mygo.NewTray(mygo.TrayOptions{ID: "cloudmusic", Icon: icon, IconIsTemplate: template, ToolTip: appName, Title: a.statusLyrics.title, Menu: a.trayMenu()})
+		t, err := mygo.NewTray(mygo.TrayOptions{ID: "music", Icon: icon, IconIsTemplate: template, ToolTip: appName, Title: a.statusLyrics.title, Menu: a.trayMenu()})
 		if err != nil {
 			log.Println("tray:", err)
 			return
@@ -82,6 +82,28 @@ func (a *app) applyTray() {
 		// Windows' left click, where the right one opens the menu.
 		t.OnClick(a.showMain)
 		a.tray = t
+		if runtime.GOOS == "windows" {
+			go ensureTrayIconVisible()
+		}
+		if runtime.GOOS == "windows" && !mygo.IsDev() && !a.settings.TrayHinted {
+			// Windows 11 files new notification-area icons under the
+			// overflow arrow, where a first launch looks like no icon at
+			// all. Tell the listener once where to find and pin it.
+			a.settings.TrayHinted = true
+			if err := a.settings.save(); err != nil {
+				log.Println("tray hint:", err)
+			}
+			if mygo.NotificationsSupported() {
+				n := mygo.NewNotification(mygo.NotificationOptions{
+					ID:     "tray-hint",
+					Title:  "音乐正在后台运行",
+					Body:   "如果任务栏没有图标，点右下角的 ^ 展开，再把音乐图标拖到任务栏上。",
+					Silent: true,
+				})
+				n.OnClick(a.showMain)
+				_ = n.Show()
+			}
+		}
 	case !show && a.tray != nil:
 		a.tray.Destroy()
 		a.tray = nil
@@ -166,7 +188,7 @@ func (a *app) trayMenu() *mygo.Menu {
 			&mygo.MenuItem{Label: "上一首", Click: click(a.pl.Prev)},
 			&mygo.MenuItem{Label: "下一首", Click: click(a.pl.Next)},
 			mygo.Separator(),
-			&mygo.MenuItem{Label: "退出肥牛音乐", Click: click(mygo.App.Quit)},
+			&mygo.MenuItem{Label: "退出" + appName, Click: click(mygo.App.Quit)},
 		)
 		return mygo.NewMenu(items)
 	}

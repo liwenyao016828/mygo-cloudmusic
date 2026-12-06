@@ -66,6 +66,11 @@ func (a *app) quickPlayerWindow() *mygo.Window {
 
 func (a *app) windowOptions(id pluginapi.WindowID) mygo.WindowOptions {
 	options := a.platformWindows[a.platformID][id].Options
+	if id == pluginapi.MainWindow || id == pluginapi.SettingsWindow {
+		if material, ok := materialVibrancy(a.settings.Material); ok {
+			options.Vibrancy = material
+		}
+	}
 	options.Content = ui.View(a.windowRoot(id))
 	return options
 }

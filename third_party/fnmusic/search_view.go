@@ -4,7 +4,30 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/waygu-music-plugin/fnmusic/uikit"
 )
+
+func (h *Home) focusSearch(c *ui.Context) {
+	h.searchPopupOpen = true
+	h.searchInput.Focus(c)
+}
+
+func (h *Home) navigationSearch(c *ui.Context, search func(*ui.Context)) {
+	button := uikit.IconButton(c.Key("platform-search-button"), h.uikitPalette(), iconSearch, 18, h.pal.muted, "打开搜索")
+	button.Size(36, 36).Tooltip("搜索").Expanded(h.searchPopupOpen).OnClick(func() {
+		if h.searchPopupOpen {
+			h.searchPopupOpen = false
+		} else {
+			h.focusSearch(c)
+		}
+	})
+	ui.PopoverBase(c.Key("platform-search-popover"), button, &h.searchPopupOpen, func(panel ui.Element) {
+		panel.AttachTo(button, ui.AnchorBottomStart, ui.AnchorTopStart).Margin(6, 0, 0, 0).
+			Width(360).Padding(uikit.Space3, uikit.Space3, 0, uikit.Space3).
+			Background(h.pal.bg).Border(1, h.pal.hairline).Radius(uikit.RadiusCard)
+		search(c)
+	})
+}
 
 func (h *Home) searchField(c *ui.Context, placeholder string, submit func(string)) {
 	p := paletteFor(c.Theme())

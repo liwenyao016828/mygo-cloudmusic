@@ -268,6 +268,9 @@ func fromConnectionConfig(c connectionConfig) backend.Config {
 func (a *Adapter) connectOnActivation(event appplatform.Activation, playback appplatform.PlaybackContinuity) {
 	rt := a.runtime
 	if !rt.Configured() {
+		if event.ColdStart {
+			a.restoreSession(event.Context, playback)
+		}
 		return
 	}
 	if !event.ColdStart && rt.Connected() {
@@ -312,13 +315,19 @@ func (a *Adapter) resumeSession(ctx context.Context, playback appplatform.Playba
 	}
 	gen := a.state.Generation()
 	a.home.postCurrent(gen, func() {
-		if ctx.Err() != nil || !a.state.Connected() || a.home.currentTrack() != nil {
-			return
-		}
-		if session, ok := playback.LoadSession(); ok {
-			playback.Restore(session)
+		if a.state.Connected() {
+			a.restoreSession(ctx, playback)
 		}
 	})
+}
+
+func (a *Adapter) restoreSession(ctx context.Context, playback appplatform.PlaybackContinuity) {
+	if playback == nil || ctx.Err() != nil || a.home.currentTrack() != nil {
+		return
+	}
+	if session, ok := playback.LoadSession(); ok {
+		playback.Restore(session)
+	}
 }
 
 // AudioPreferences returns the Feiniu-specific ReplayGain setting.

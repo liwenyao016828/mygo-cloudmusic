@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/waygu-music-plugin/fnmusic/uikit"
 )
 
 // actionPill uses the same palette as the Songloft window and settings.
@@ -133,6 +134,29 @@ type palette struct {
 	cardShade  ui.Color
 }
 
+// paletteFor resolves the interface's colors for a theme. The palette
+// itself lives in the design system, so that every view draws with the
+// same colors and the app shell's own windows match the pages.
+func paletteFor(t *ui.Theme) palette {
+	p := uikit.Theme{}.Palette(t)
+	return palette{
+		dark:       p.Dark,
+		bg:         p.Background,
+		sidebar:    p.Sidebar,
+		text:       p.Text,
+		muted:      p.Muted,
+		faint:      p.Faint,
+		hairline:   p.Hairline,
+		hover:      p.Hover,
+		press:      p.Press,
+		accent:     p.Accent,
+		accentGlow: p.AccentGlow,
+		like:       ui.Oklch(0.66, 0.2, 22),
+		onAccent:   p.OnAccent,
+		cardShade:  p.CardShade,
+	}
+}
+
 // themeAccent resolves the platform's accent from the theme. The theme
 // Accent is set by the main window from the user's choice, so paletteFor
 // keeps one source of truth for accent and its derived glow.
@@ -192,43 +216,6 @@ func glowFrom(accent ui.Color, dark bool) ui.Color {
 		return accent.Mix(ui.RGB(255, 255, 255), 0.16)
 	}
 	return accent.Mix(ui.RGB(255, 255, 255), 0.4)
-}
-
-func paletteFor(t *ui.Theme) palette {
-	accent := themeAccent(t)
-	if t.Dark {
-		return palette{
-			dark:       true,
-			bg:         ui.Hex("#2b3438"),
-			sidebar:    ui.Hex("#252d30"),
-			text:       ui.Hex("#f2f5f6"),
-			muted:      ui.RGBA(226, 234, 236, 0.62),
-			faint:      ui.RGBA(226, 234, 236, 0.36),
-			hairline:   ui.RGBA(255, 255, 255, 0.07),
-			hover:      ui.RGBA(255, 255, 255, 0.07),
-			press:      ui.RGBA(255, 255, 255, 0.12),
-			accent:     accent,
-			accentGlow: glowFrom(accent, true),
-			like:       ui.Oklch(0.66, 0.2, 22),
-			onAccent:   onAccentColor(accent),
-			cardShade:  ui.RGBA(0, 0, 0, 0.35),
-		}
-	}
-	return palette{
-		bg:         ui.Hex("#f5f6f7"),
-		sidebar:    ui.Hex("#ffffff"),
-		text:       ui.Hex("#1f2629"),
-		muted:      ui.RGBA(31, 38, 41, 0.6),
-		faint:      ui.RGBA(31, 38, 41, 0.35),
-		hairline:   ui.RGBA(31, 38, 41, 0.08),
-		hover:      ui.RGBA(31, 38, 41, 0.05),
-		press:      ui.RGBA(31, 38, 41, 0.1),
-		accent:     accent,
-		accentGlow: glowFrom(accent, false),
-		like:       ui.Oklch(0.6, 0.21, 24),
-		onAccent:   onAccentColor(accent),
-		cardShade:  ui.RGBA(30, 50, 30, 0.16),
-	}
 }
 
 func iconButton(c *ui.Context, icon *ui.SVG, size float32, color ui.Color, label string) ui.Element {

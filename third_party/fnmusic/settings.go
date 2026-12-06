@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/waygu-music-plugin/fnmusic/uikit"
 	"github.com/waygu-music-plugin/sdk/pluginapi"
 )
 
@@ -14,6 +15,10 @@ type appPreferences interface {
 	RememberNowPlayingPane(string)
 }
 
+// settingsCategories are the sections of the settings, in the order the
+// settings page shows them.
+var settingsCategories = []string{"通用", "飞牛音乐", "外观", "音频", "歌词", "缓存", "关于"}
+
 func (h *Home) Settings(c *ui.Context) {
 	if h == nil || h.host == nil || h.state == nil {
 		return
@@ -21,142 +26,183 @@ func (h *Home) Settings(c *ui.Context) {
 	t := *c.Theme()
 	width, _ := c.Size()
 	available := width - h.sideWidth()
-	pad := max(float32(32), (available-880)/2)
+	pad := max(float32(32), (available-uikit.SettingsMaxWidth)/2)
 	top, bottom := h.insets(c)
 	// The title and cards scroll under the header, so the header needs its
 	// frosted edge over them just as a track list does.
 	h.underTop = true
-	ui.Scroll(c.Key("settings-page")).Fill().Padding(top+20, pad, bottom+24, pad).Gap(22).Children(func() {
-		h.heading(c, "设置", "")
-		if prefs, ok := h.host.(appPreferences); ok {
-			settingsCard(c, "通用", func() {
-				launch, autoplay, minutes, mode, pane, last := prefs.AppPreferences()
-				appPreferenceSwitch(c, "host-launch-at-login", "开机启动", "登录 Windows 时自动打开肥牛音乐", &launch, func() {
-					prefs.SetAppPreferences(launch, autoplay, minutes, mode, pane, last)
-				})
-				appPreferenceSwitch(c, "host-auto-play", "启动后播放音乐", "打开肥牛音乐时，从上次暂停的位置继续播放", &autoplay, func() {
-					prefs.SetAppPreferences(launch, autoplay, minutes, mode, pane, last)
-				})
-				ui.Row(c).Padding(14, 16).Gap(16).AlignItems(ui.Center).Children(func() {
-					ui.Column(c).Grow(1).Gap(3).Children(func() {
-						ui.Text(c, "自动展开播放页面").FontSize(13.5).FontWeight(500)
-						ui.Text(c, "连续播放指定时间后打开播放详情；0 表示关闭").FontSize(12).TextColor(t.TextMuted)
-					})
-					labels := []string{"关闭", "1 分钟", "3 分钟", "5 分钟", "10 分钟", "15 分钟", "30 分钟"}
-					chosen := "关闭"
-					minutesLabels := map[int]string{0: "关闭", 1: "1 分钟", 3: "3 分钟", 5: "5 分钟", 10: "10 分钟", 15: "15 分钟", 30: "30 分钟"}
-					if label, ok := minutesLabels[minutes]; ok {
-						chosen = label
+	category := h.settingsCategory
+	if category == "" {
+		category = "通用"
+	}
+	ui.Row(c.Key("settings-layout")).Fill().Padding(top+12, 0, bottom+12, 0).Children(func() {
+		ui.Scroll(c.Key("settings-page")).Grow(1).FillHeight().
+			Padding(uikit.Space6, max(float32(36), pad), uikit.Space6, max(float32(36), pad)).Children(func() {
+			ui.Box(c).MaxWidth(uikit.SettingsMaxWidth).Children(func() {
+				if h.sidebarMode == "hidden" {
+					h.settingsInlineNavigation(c, category, t)
+				}
+				h.heading(c, category, "")
+				if category == "通用" {
+					if prefs, ok := h.host.(appPreferences); ok {
+						settingsCard(c, "启动与播放", func() {
+							launch, autoplay, minutes, mode, pane, last := prefs.AppPreferences()
+							appPreferenceSwitch(c, "host-launch-at-login", "开机启动", "登录 Windows 时自动打开音乐", &launch, func() {
+								prefs.SetAppPreferences(launch, autoplay, minutes, mode, pane, last)
+							})
+							appPreferenceSwitch(c, "host-auto-play", "启动后播放音乐", "打开音乐时，从上次暂停的位置继续播放", &autoplay, func() {
+								prefs.SetAppPreferences(launch, autoplay, minutes, mode, pane, last)
+							})
+							ui.Row(c).Padding(14, 16).Gap(16).AlignItems(ui.Center).Children(func() {
+								ui.Column(c).Grow(1).Gap(3).Children(func() {
+									ui.Text(c, "自动展开播放页面").FontSize(13.5).FontWeight(500)
+									ui.Text(c, "连续播放指定时间后打开播放详情；0 表示关闭").FontSize(12).TextColor(t.TextMuted)
+								})
+								labels := []string{"关闭", "1 分钟", "3 分钟", "5 分钟", "10 分钟", "15 分钟", "30 分钟"}
+								chosen := "关闭"
+								minutesLabels := map[int]string{0: "关闭", 1: "1 分钟", 3: "3 分钟", 5: "5 分钟", 10: "10 分钟", 15: "15 分钟", 30: "30 分钟"}
+								if label, ok := minutesLabels[minutes]; ok {
+									chosen = label
+								}
+								if ui.Select(c.Key("auto-expand-minutes"), &chosen, labels).Label("自动展开时间").Width(150).Changed() {
+									values := map[string]int{"关闭": 0, "1 分钟": 1, "3 分钟": 3, "5 分钟": 5, "10 分钟": 10, "15 分钟": 15, "30 分钟": 30}
+									prefs.SetAppPreferences(launch, autoplay, values[chosen], mode, pane, last)
+								}
+							})
+							ui.Row(c).Padding(12, 16).Gap(16).AlignItems(ui.Center).Children(func() {
+								ui.Column(c).Grow(1).Gap(3).Children(func() {
+									ui.Text(c, "展开时显示").FontSize(13.5).FontWeight(500)
+									ui.Text(c, "跟随上次使用，或固定打开一个面板").FontSize(12).TextColor(t.TextMuted)
+								})
+								modes := []string{"跟随上次", "固定面板"}
+								modeLabel := modes[0]
+								if mode == "fixed" {
+									modeLabel = modes[1]
+								}
+								if ui.Select(c.Key("auto-expand-mode"), &modeLabel, modes).Label("展开面板模式").Width(150).Changed() {
+									mode = "last"
+									if modeLabel == modes[1] {
+										mode = "fixed"
+									}
+									prefs.SetAppPreferences(launch, autoplay, minutes, mode, pane, last)
+								}
+							})
+							if mode == "fixed" {
+								ui.Row(c).Padding(14, 16).Gap(16).AlignItems(ui.Center).Children(func() {
+									ui.Text(c, "固定展开面板").FontSize(13.5).FontWeight(500).Grow(1)
+									panes := []string{"歌词", "律动", "待播清单", "选歌"}
+									paneLabel := paneDisplay(pane)
+									if ui.Select(c.Key("auto-expand-pane"), &paneLabel, panes).Label("固定展开面板").Width(150).Changed() {
+										prefs.SetAppPreferences(launch, autoplay, minutes, mode, paneValue(paneLabel), last)
+									}
+								})
+							}
+						})
 					}
-					if ui.Select(c.Key("auto-expand-minutes"), &chosen, labels).Label("自动展开时间").Width(150).Changed() {
-						values := map[string]int{"关闭": 0, "1 分钟": 1, "3 分钟": 3, "5 分钟": 5, "10 分钟": 10, "15 分钟": 15, "30 分钟": 30}
-						prefs.SetAppPreferences(launch, autoplay, values[chosen], mode, pane, last)
-					}
-				})
-				ui.Row(c).Padding(12, 16).Gap(16).AlignItems(ui.Center).Children(func() {
-					ui.Column(c).Grow(1).Gap(3).Children(func() {
-						ui.Text(c, "展开时显示").FontSize(13.5).FontWeight(500)
-						ui.Text(c, "跟随上次使用，或固定打开一个面板").FontSize(12).TextColor(t.TextMuted)
-					})
-					modes := []string{"跟随上次", "固定面板"}
-					modeLabel := modes[0]
-					if mode == "fixed" {
-						modeLabel = modes[1]
-					}
-					if ui.Select(c.Key("auto-expand-mode"), &modeLabel, modes).Label("展开面板模式").Width(150).Changed() {
-						mode = "last"
-						if modeLabel == modes[1] {
-							mode = "fixed"
+				}
+				if category == "飞牛音乐" {
+					settingsCard(c, "飞牛音乐", func() {
+						var cfg connectionConfig
+						if h.runtime != nil {
+							cfg = h.runtime.Config()
 						}
-						prefs.SetAppPreferences(launch, autoplay, minutes, mode, pane, last)
-					}
-				})
-				if mode == "fixed" {
-					ui.Row(c).Padding(14, 16).Gap(16).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, "固定展开面板").FontSize(13.5).FontWeight(500).Grow(1)
-						panes := []string{"歌词", "律动", "待播清单", "选歌"}
-						paneLabel := paneDisplay(pane)
-						if ui.Select(c.Key("auto-expand-pane"), &paneLabel, panes).Label("固定展开面板").Width(150).Changed() {
-							prefs.SetAppPreferences(launch, autoplay, minutes, mode, paneValue(paneLabel), last)
+						ui.Row(c).Padding(12, 16).Gap(16).AlignItems(ui.Center).Children(func() {
+							ui.Column(c).Grow(1).Gap(3).Children(func() {
+								name := "未连接"
+								desc := "连接后可播放飞牛音乐库、歌单和喜欢的歌曲"
+								if h.state.Connected() {
+									name = cfg.Username
+									if name == "" {
+										name = "飞牛音乐"
+									}
+									desc = "已连接 · " + displayAddress(cfg)
+								}
+								if err := h.state.Error(); err != nil {
+									desc = "连接失败：" + err.Error()
+								}
+								ui.Text(c, name).FontSize(13.5).FontWeight(500)
+								ui.Text(c, desc).FontSize(12).TextColor(t.TextMuted)
+							})
+							label := "连接…"
+							if h.state.Connected() {
+								label = "重新连接…"
+							}
+							if actionPill(c, "fnmusic-connection-open", iconServer, label, true).Clicked() {
+								h.openConnection()
+							}
+							if h.state.Connected() && actionPill(c, "fnmusic-disconnect", iconSignOut, "断开", false).Clicked() {
+								h.disconnect()
+							}
+						})
+						if h.state.Connected() {
+							h.transcodeSettings(c, t)
 						}
+						h.replayGainSettings(c, t)
 					})
 				}
+				if category == "外观" {
+					settingsCard(c, "界面布局", func() {
+						ui.Row(c).Padding(14, 16).Gap(16).AlignItems(ui.Center).Children(func() {
+							ui.Column(c).Grow(1).Gap(3).Children(func() {
+								ui.Text(c, "侧边栏显示").FontSize(13.5).FontWeight(500)
+								ui.Text(c, "折叠仅收起一级音乐导航，设置分类保持展开").FontSize(12).TextColor(t.TextMuted)
+							})
+							mode := 0
+							if h.sidebarMode == "collapse" {
+								mode = 1
+							} else if h.sidebarMode == "hidden" {
+								mode = 2
+							}
+							ui.Segmented(c.Key("fnmusic-sidebar-mode"), &mode, "展开", "折叠", "隐藏").Label("侧边栏显示").
+								OnChange(func() { h.setSidebarMode([]string{"", "collapse", "hidden"}[mode]) })
+						})
+						h.themeColorSettings(c, t)
+					})
+				}
+				h.desktopSettings(c)
 			})
-		}
-		settingsCard(c, "飞牛音乐", func() {
-			var cfg connectionConfig
-			if h.runtime != nil {
-				cfg = h.runtime.Config()
-			}
-			ui.Row(c).Padding(12, 16).Gap(16).AlignItems(ui.Center).Children(func() {
-				ui.Column(c).Grow(1).Gap(3).Children(func() {
-					name := "未连接"
-					desc := "连接后可播放飞牛音乐库、歌单和喜欢的歌曲"
-					if h.state.Connected() {
-						name = cfg.Username
-						if name == "" {
-							name = "飞牛音乐"
-						}
-						desc = "已连接 · " + displayAddress(cfg)
-					}
-					if err := h.state.Error(); err != nil {
-						desc = "连接失败：" + err.Error()
-					}
-					ui.Text(c, name).FontSize(13.5).FontWeight(500)
-					ui.Text(c, desc).FontSize(12).TextColor(t.TextMuted)
-				})
-				label := "连接…"
-				if h.state.Connected() {
-					label = "重新连接…"
-				}
-				if actionPill(c, "fnmusic-connection-open", iconServer, label, true).Clicked() {
-					h.openConnection()
-				}
-				if h.state.Connected() && actionPill(c, "fnmusic-disconnect", iconSignOut, "断开", false).Clicked() {
-					h.disconnect()
-				}
-			})
-			if h.state.Connected() {
-				h.transcodeSettings(c, t)
-			}
-			h.replayGainSettings(c, t)
 		})
-		settingsCard(c, "界面布局", func() {
-			ui.Row(c).Padding(14, 16).Gap(16).AlignItems(ui.Center).Children(func() {
-				ui.Column(c).Grow(1).Gap(3).Children(func() {
-					ui.Text(c, "侧边栏显示").FontSize(13.5).FontWeight(500)
-					ui.Text(c, "折叠保留窄图标栏，隐藏将导航移到返回按钮旁").FontSize(12).TextColor(t.TextMuted)
-				})
-				mode := 0
-				if h.sidebarMode == "collapse" {
-					mode = 1
-				} else if h.sidebarMode == "hidden" {
-					mode = 2
-				}
-				ui.Segmented(c.Key("fnmusic-sidebar-mode"), &mode, "展开", "折叠", "隐藏").Label("侧边栏显示").
-					OnChange(func() { h.setSidebarMode([]string{"", "collapse", "hidden"}[mode]) })
-			})
-			h.themeColorSettings(c, t)
-		})
-		h.desktopSettings(c)
 	})
 	h.connectionDialog(c)
 }
 
+func (h *Home) settingsInlineNavigation(c *ui.Context, category string, t ui.Theme) {
+	p := paletteFor(&t)
+	ui.Row(c.Key("settings-inline-navigation")).Gap(uikit.Space1).Margin(0, 0, uikit.Space5, 0).Children(func() {
+		for _, name := range settingsCategories {
+			name := name
+			button := ui.ButtonBase(c.Key("settings-inline-" + name)).Height(30).PaddingX(10).
+				Radius(uikit.RadiusControl).FocusRing(false).Label(name)
+			bg := ui.Transparent
+			if category == name {
+				bg = p.press
+			} else if button.Hovered() {
+				bg = p.hover
+			}
+			button.Background(bg).Children(func() {
+				ui.Text(c, name).FontSize(uikit.FontBody).FontWeight(uikit.WeightMedium)
+			})
+			if button.Clicked() {
+				h.settingsCategory = name
+				h.host.Invalidate()
+			}
+		}
+	})
+}
+
 func settingsCard(c *ui.Context, title string, rows func()) {
-	theme := c.Theme()
-	ui.Column(c.Key(title)).Radius(16).Padding(16, 6, 8, 6).Background(theme.Surface).Border(1, theme.Border).Children(func() {
-		ui.Text(c, title).FontSize(15).FontWeight(650).Margin(0, 16, 6, 16)
-		ui.Column(c).Dividers(1, theme.Border.Alpha(0.55)).Children(rows)
+	p := paletteFor(c.Theme())
+	ui.Column(c.Key(title)).Children(func() {
+		ui.Text(c, title).FontSize(uikit.FontCaption).FontWeight(uikit.WeightSemi).
+			TextColor(p.muted).Margin(0, uikit.Space5, uikit.Space1, 0)
+		ui.Column(c).Children(func() {
+			rows()
+		})
 	})
 }
 
 func appPreferenceSwitch(c *ui.Context, key, label, description string, value *bool, changed func()) {
-	ui.Row(c.Key(key)).Padding(12, 16).Gap(16).AlignItems(ui.Center).MinHeight(48).Children(func() {
-		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Text(c, label).FontSize(13.5).FontWeight(500)
-			ui.Text(c, description).FontSize(12).TextColor(c.Theme().TextMuted)
-		})
+	uikit.SettingsRow(c, uikit.Theme{}.Palette(c.Theme()), key, label, description, func() {
 		if ui.Switch(c.Key(key+"-switch"), value).Label(label + "开关").Changed() {
 			changed()
 		}

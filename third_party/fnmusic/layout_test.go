@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	backend "github.com/waygu-music-plugin/fnmusic/internal/client"
+	"github.com/waygu-music-plugin/fnmusic/uikit"
 	"github.com/waygu-music-plugin/sdk/pluginapi"
 	"github.com/waygu-music-plugin/sdk/pluginapi/paging"
 	"github.com/waygu-music-plugin/sdk/plugintest"
@@ -213,7 +214,25 @@ func TestHiddenSidebarOpensSettings(t *testing.T) {
 	}
 }
 
-// Settings switches between a narrow rail and hidden navigation and persists each selection.
+// Opening the full settings sidebar from the folded rail used to squeeze the dock from both sides.
+func TestDockStaysCenteredInContentAfterOpeningSettings(t *testing.T) {
+	const width = 880
+	state := NewState()
+	host := plugintest.NewHost(ID)
+	host.Engine.Cue([]pluginapi.Track{{ID: 1, Name: "测试歌曲", Duration: 120000}})
+	home := NewHome(state, host, NewRuntime(state, &platformPreferences{SidebarMode: "collapse"}))
+	view := ui.NewTester(home.mainWindow, width, 580)
+	if err := view.Click("设置"); err != nil {
+		t.Fatal(err)
+	}
+	progress, ok := view.Find("播放进度")
+	want := (width + uikit.RailWidth(width) + uikit.SidebarWidth(width)) / 2
+	if center := progress.X + progress.W/2; !ok || center < want-1 || center > want+1 {
+		t.Fatalf("progress is centered at %v, want %v", center, want)
+	}
+}
+
+// Folding the music rail used to fold the settings categories too; switching modes must preserve their own layout and selection.
 func TestSidebarModeChangesFromSettings(t *testing.T) {
 	state := NewState()
 	prefs := &platformPreferences{}
@@ -221,32 +240,144 @@ func TestSidebarModeChangesFromSettings(t *testing.T) {
 	home := NewHome(state, plugintest.NewHost(ID), runtime)
 	home.ResetNavigation(Route{Page: PageSettings})
 	view := ui.NewTester(home.mainWindow, 1050, 700)
+	if err := view.Click("外观"); err != nil {
+		t.Fatal(err)
+	}
 	click := func(label string) {
 		t.Helper()
 		if err := view.Click(label); err != nil {
 			t.Fatal(err)
 		}
 	}
-	click("折叠")
-	if home.sideWidth() <= 0 || home.sideWidth() >= sidebarWidth || runtime.SidebarMode() != "collapse" {
-		t.Fatalf("collapse kept width %v and saved mode %q", home.sideWidth(), runtime.SidebarMode())
-	}
-	click("展开侧边栏")
-	if home.sideWidth() != sidebarWidth || runtime.SidebarMode() != "" {
-		t.Fatalf("expand kept width %v and saved mode %q", home.sideWidth(), runtime.SidebarMode())
-	}
-	click("隐藏")
-	if home.sideWidth() != 0 || runtime.SidebarMode() != "hidden" {
-		t.Fatalf("hide kept width %v and saved mode %q", home.sideWidth(), runtime.SidebarMode())
+	for _, choice := range []struct {
+		label, mode  string
+		libraryWidth float32
+	}{
+		{"折叠", "collapse", uikit.RailWidth(1050)},
+		{"隐藏", "hidden", 0},
+		{"展开", "", uikit.SidebarWidth(1050)},
+	} {
+		click(choice.label)
+		settingsWidth := uikit.RailWidth(1050) + uikit.SidebarWidth(1050)
+		if home.sideWidth() != settingsWidth || runtime.SidebarMode() != choice.mode {
+			t.Fatalf("%s kept width %v and saved mode %q", choice.label, home.sideWidth(), runtime.SidebarMode())
+		}
+		click("音频")
+		if home.settingsCategory != "音频" {
+			t.Fatalf("%s left the audio category inaccessible", choice.label)
+		}
+		category, ok := view.AccessByRole(ui.RoleButton, "飞牛音乐")
+		if !ok {
+			t.Fatalf("%s lost the Feiniu category button", choice.label)
+		}
+		bounds := category.Bounds
+		view.ClickAt(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
+		if home.settingsCategory != "飞牛音乐" {
+			t.Fatalf("%s let the account button intercept the Feiniu category", choice.label)
+		}
+		click("外观")
+		click("音乐库")
+		if home.Route().Page != PageLibrary || home.sideWidth() != choice.libraryWidth {
+			t.Fatalf("leaving settings mode %q kept the wrong primary width: route %v, width %v", choice.mode, home.Route(), home.sideWidth())
+		}
+		if choice.mode != "hidden" {
+			click("设置")
+		} else {
+			click("设置")
+		}
+		if home.Route().Page != PageSettings || home.settingsCategory != "外观" || home.sideWidth() != settingsWidth {
+			t.Fatalf("reopening settings mode %q did not expand the secondary menu", choice.mode)
+		}
 	}
 }
 
-// Settings under the hidden navigation must frost the header behind its icons.
+// The header search entry and shortcut focus the same input in every sidebar mode.
+func TestSearchOpensFromNavigation(t *testing.T) {
+	for _, mode := range []string{"", "collapse", "hidden"} {
+		state := NewState()
+		home := NewHome(state, plugintest.NewHost(ID), NewRuntime(state, &platformPreferences{SidebarMode: mode}))
+		view := ui.NewTester(home.mainWindow, 880, 580)
+		if err := view.Click("打开搜索"); err != nil {
+			t.Fatal(err)
+		}
+		if !view.Focused("搜索") {
+			t.Fatalf("mode %q did not focus the search field", mode)
+		}
+		view.Key(0, ui.KeyEscape)
+		view.Key(ui.Cmd, ui.KeyF)
+		view.Type("音乐")
+		view.Key(0, ui.KeyEnter)
+		if route := home.Route(); route.Page != PageSearch || route.Query != "音乐" || home.searchPopupOpen {
+			t.Fatalf("mode %q submitted to %v, popup open: %v", mode, route, home.searchPopupOpen)
+		}
+	}
+}
+
+// The account dropdown still opens the connection form after moving it out of the music rail.
+func TestNavigationAccountOpensConnection(t *testing.T) {
+	state := NewState()
+	home := NewHome(state, plugintest.NewHost(ID))
+	view := ui.NewTester(home.mainWindow, 880, 580)
+	if err := view.Click("飞牛音乐"); err != nil {
+		t.Fatal(err)
+	}
+	if err := view.Click("连接飞牛音乐…"); err != nil {
+		t.Fatal(err)
+	}
+	if home.Route().Page != PageSettings || !home.connectionOpen || home.accountOpen {
+		t.Fatal("the account action did not open the connection form")
+	}
+}
+
+// On the library page, settings must not be reachable from both the icon rail and the text sidebar.
+func TestLibraryHasOneSettingsAction(t *testing.T) {
+	for _, mode := range []string{"", "collapse", "hidden"} {
+		state := NewState()
+		home := NewHome(state, plugintest.NewHost(ID), NewRuntime(state, &platformPreferences{SidebarMode: mode}))
+		view := ui.NewTester(home.mainWindow, 1050, 700)
+		var actions []ui.AccessInfo
+		for _, info := range view.AccessAll() {
+			if info.Role == ui.RoleButton && info.Name == "设置" && !info.Offscreen {
+				actions = append(actions, info)
+			}
+		}
+		if len(actions) != 1 {
+			t.Fatalf("mode %q exposed %d settings actions", mode, len(actions))
+		}
+		bounds := actions[0].Bounds
+		view.ClickAt(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
+		if home.Route().Page != PageSettings {
+			t.Fatalf("mode %q could not open settings", mode)
+		}
+	}
+}
+
+// Hidden settings move category navigation into the content instead of reopening the sidebar.
+func TestHiddenSettingsMovesCategoriesIntoContent(t *testing.T) {
+	state := NewState()
+	home := NewHome(state, plugintest.NewHost(ID), NewRuntime(state, &platformPreferences{SidebarMode: "hidden"}))
+	home.ResetNavigation(Route{Page: PageSettings})
+	view := ui.NewTester(home.mainWindow, 1050, 700)
+	if !view.HasText("外观") {
+		t.Fatal("hidden settings did not render inline categories")
+	}
+	if err := view.Click("外观"); err != nil {
+		t.Fatal(err)
+	}
+	if home.settingsCategory != "外观" {
+		t.Fatalf("inline category click selected %q", home.settingsCategory)
+	}
+}
+
+// Settings under the hidden navigation must frost the header behind its content navigation.
 func TestSettingsHeaderCoversScrollingContent(t *testing.T) {
 	state := NewState()
 	home := NewHome(state, plugintest.NewHost(ID), NewRuntime(state, &platformPreferences{SidebarMode: "hidden"}))
 	home.ResetNavigation(Route{Page: PageSettings})
 	view := ui.NewTester(home.mainWindow, 1050, 700)
+	if err := view.Click("外观"); err != nil {
+		t.Fatal(err)
+	}
 	if !home.underTop {
 		t.Fatal("settings page left the header edge transparent")
 	}

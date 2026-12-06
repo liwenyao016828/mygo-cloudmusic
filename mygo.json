@@ -1,9 +1,9 @@
 {
-  "name": "Wagyu Music",
-  "identifier": "dev.egoist.cloudmusic",
-  "slug": "wagyu-music",
-  "version": "0.2.40",
-  "urlSchemes": ["wagyu-music"],
+  "name": "Music",
+  "identifier": "dev.liwenyao.music",
+  "slug": "music",
+  "version": "0.2.41",
+  "urlSchemes": ["music"],
   "out": "build",
   "updates": {
     "publicKey": "HHQCkGnOcMr/oZLqs3Gl1k2q4yZil3Wl8mfw6H0cy8M=",
@@ -12,10 +12,10 @@
   "macos": {
     "icon": "icon/AppIcon.icon",
     "minimumSystemVersion": "13.0",
-    "dmgTitle": "肥牛音乐",
+    "dmgTitle": "音乐",
     "infoPlist": {
-      "CFBundleName": "肥牛音乐",
-      "CFBundleDisplayName": "肥牛音乐"
+      "CFBundleName": "音乐",
+      "CFBundleDisplayName": "音乐"
     },
     "signingIdentity": "Developer ID Application: xinyu zeng (GJE9R5VE87)",
     "notarize": { "keychainProfile": "notary" }
@@ -27,8 +27,8 @@
     "depends": ["libsecret-1-0"]
   },
   "windows": {
-    "displayName": "肥牛音乐",
-    "installDirName": "Wagyu Music",
+    "displayName": "音乐",
+    "installDirName": "Music",
     "installerInclude": "resources/installer.nsh"
   }
 }

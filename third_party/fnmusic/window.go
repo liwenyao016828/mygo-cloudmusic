@@ -9,7 +9,7 @@ import (
 	"github.com/waygu-music-plugin/sdk/pluginapi"
 )
 
-const appName = "肥牛音乐"
+const appName = "音乐"
 
 // Start creates the Feiniu instance and registers its native windows.
 func Start(start pluginapi.Startup) pluginapi.Adapter {

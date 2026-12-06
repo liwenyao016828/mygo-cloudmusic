@@ -1,14 +1,13 @@
 package fnmusic
 
 import (
-	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/ui"
 
-	backend "github.com/waygu-music-plugin/fnmusic/internal/client"
+	"github.com/waygu-music-plugin/fnmusic/uikit"
 	"github.com/waygu-music-plugin/sdk/pluginapi"
 	"github.com/waygu-music-plugin/sdk/pluginapi/eq"
 )
@@ -59,11 +58,46 @@ func (h *Home) closePlaybackView() {
 	h.eqUI.autoeqLoading, h.eqUI.autoeqBusy = false, ""
 }
 
+// globalMaterial tells whether the host applies its material to the whole
+// window, rather than only the sidebar.
+func (h *Home) globalMaterial() bool {
+	m, ok := h.host.(interface{ Material() string })
+	if !ok {
+		return false
+	}
+	return m.Material() != "" && m.Material() != "none"
+}
+
+// materialName is the window's global material, as the listener chose it.
+func (h *Home) materialName() string {
+	if m, ok := h.host.(interface{ Material() string }); ok {
+		return m.Material()
+	}
+	return ""
+}
+
+// materialOpacity keeps the dock translucent over the window's material.
+func (h *Home) materialOpacity() float32 {
+	material := h.materialName()
+	switch material {
+	case "glass":
+		return 0.18
+	case "acrylic":
+		return 0.24
+	case "mica":
+		return 0.34
+	case "none":
+		return 1
+	}
+	return 0.72
+}
+
 func (h *Home) mainWindow(c *ui.Context) {
 	pl := h.host.Playback()
 	if pl == nil {
 		return
 	}
+	h.windowWidth, h.windowHeight = c.Size()
 	h.settings = h.host.Presentation()
 	h.volume = h.host.Volume()
 	if h.host.EqualizerAvailable() {
@@ -94,6 +128,11 @@ func (h *Home) mainWindow(c *ui.Context) {
 	theme.AccentPressed = accent.Mix(ui.RGB(0, 0, 0), 0.12)
 	theme.AccentText = onAccentColor(accent)
 	theme.Selection = accent.Alpha(0.3)
+	if !roaming && h.globalMaterial() && c.Vibrancy() {
+		theme.Surface = uikit.MaterialTint(theme.Dark, h.materialName())
+		theme.Background = ui.Transparent
+		theme.Border = ui.RGBA(128, 128, 128, 0.14)
+	}
 	h.pal = paletteFor(&theme)
 	if roaming {
 		root.Gradient(roamColor, roamColor.Mix(onRoam, 0.04), 0)
@@ -106,6 +145,7 @@ func (h *Home) mainWindow(c *ui.Context) {
 	}
 	p := h.pal
 	c.SetTheme(&theme)
+	h.theme = &theme
 	h.shortcuts(c, pl)
 
 	if c.Vibrancy() {
@@ -118,57 +158,20 @@ func (h *Home) mainWindow(c *ui.Context) {
 	open, settled := h.npState(c)
 	h.autoExpandNowPlaying(c)
 	root.Children(func() {
-		ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
-			if open && settled {
-				return
+		if open && settled {
+			h.nowPlayingLayer(c, open, settled)
+			if message := h.host.TakeToast(); message != "" {
+				c.Toast(message)
 			}
-			if width := h.sideWidth(); width > 0 {
-				side := ui.Column(c).Width(width)
-				if roaming || !c.Vibrancy() {
-					side.Background(p.sidebar)
-				}
-				side.Children(func() {
-					_, bottom := h.insets(c)
-					if h.sidebarMode == "collapse" {
-						ui.Column(c).Fill().Padding(topBar(c), 8, bottom+12, 8).Gap(8).AlignItems(ui.Center).Children(func() {
-							if h.state.Connected() {
-								h.railNavItem(c, iconRadio, "推荐", Route{Page: PageRoam})
-								h.railNavItem(c, iconPlay, "发现", Route{Page: PageLibrary})
-								h.railNavItem(c, iconHeart, "我喜欢", FavoritesRoute())
-								h.railNavItem(c, iconClock, "最近播放", Route{Page: PagePlaylist, ID: backend.RecentID})
-							} else {
-								h.railNavItem(c, iconServer, "连接", Route{Page: PageLibrary})
-							}
-						})
-						if c.TitleBar().Left == 0 {
-							ui.Row(c.Key("rail-header")).Absolute().Top(0).Left(0).Right(0).Height(topBar(c)).Center().Children(func() {
-								h.sidebarToggle(c)
-							})
-						}
-					} else {
-						ui.Row(c.Key("sidebar-header")).Absolute().Top(0).Left(c.TitleBar().Left + 8).Right(8).Height(topBar(c)).AlignItems(ui.Center).Justify(ui.End).DragWindow().Children(func() {
-							h.sidebarToggle(c)
-						})
-						ui.Column(c).Fill().Padding(topBar(c)+4, 14, bottom+12, 14).Children(func() {
-							h.sidebar(c)
-						})
-					}
-				})
-			}
-			main := ui.Box(c.Key("main")).Grow(1).MinWidth(0)
-			if !roaming {
-				main.Background(p.bg)
-			}
-			if h.sideWidth() > 0 {
-				main.BorderWidth(0, 0, 0, 1).BorderColor(p.hairline)
-			}
-			main.Children(func() {
-				h.Content(c)
-				h.pageTop(c)
-			})
-		})
+			return
+		}
+		h.shellFrame(c, p, h.shellNavigation(), roaming)
 		h.playerBar(c)
 		h.nowPlayingLayer(c, open, settled)
+		// Last, so the confirmations cover the player bar and the queue.
+		if h.state != nil && h.state.Connected() {
+			h.dialogs(c)
+		}
 	})
 	if message := h.host.TakeToast(); message != "" {
 		c.Toast(message)
@@ -194,7 +197,9 @@ func (h *Home) shortcuts(c *ui.Context, pl pluginapi.PlaybackControls) {
 	c.OnShortcut(ui.Cmd, ui.KeyBracketRight, forward)
 	c.OnShortcut(ui.Cmd, ui.KeyF, func() {
 		h.nowPlaying = false
-		h.searchInput.Focus(c)
+		if h.route.Page != PageSettings {
+			h.focusSearch(c)
+		}
 	})
 	if h.nowPlaying {
 		c.OnShortcut(0, ui.KeyEscape, func() {
@@ -210,19 +215,24 @@ func (h *Home) shortcuts(c *ui.Context, pl pluginapi.PlaybackControls) {
 	}
 }
 
-func (h *Home) pageTop(c *ui.Context) {
+func (h *Home) pageTopEdge(c *ui.Context) {
 	top, _ := h.insets(c)
-	p := h.pal
 	edge := ui.Box(c.Key("platform-top-edge")).Absolute().Top(0).Left(0).Right(0).Height(top).
-		DragWindow().Material(glass.ScrollEdge{Hard: true, Background: p.bg})
+		Material(glass.ScrollEdge{Hard: true, Background: h.pal.bg})
 	edge.Opacity(edgeShown(edge, h.underTop))
+}
+
+func (h *Home) pageTop(c *ui.Context, navigation shell) {
+	colors := h.pal
+	titleBar := c.TitleBar()
 	hidden := h.sidebarMode == "hidden"
-	needsExpand := h.sidebarMode == "collapse" && c.TitleBar().Left > 0
-	ui.Row(c.Key("page-navigation")).Absolute().Top(0).Left(max(20, c.TitleBar().Left+8-h.sideWidth())).Height(topBar(c)).AlignItems(ui.Center).Children(func() {
-		if needsExpand {
+	ui.Row(c.Key("page-navigation")).Absolute().Top(0).Left(0).Right(0).Height(topBar(c)).
+		Padding(0, titleBar.Right, 0, titleBar.Left+uikit.Space2).AlignItems(ui.Center).DragWindow().Children(func() {
+		if !hidden {
 			h.sidebarToggle(c)
+			ui.Box(c).Width(4)
 		}
-		back := iconButton(c.Key("platform-back"), iconBack, 18, p.muted, "返回").Disabled(!h.CanBack())
+		back := iconButton(c.Key("platform-back"), iconBack, 18, colors.muted, "返回").Disabled(!h.CanBack())
 		if !h.CanBack() {
 			back.Opacity(0.35)
 		}
@@ -230,32 +240,34 @@ func (h *Home) pageTop(c *ui.Context) {
 			h.Back()
 			h.host.Invalidate()
 		}
-		if iconButton(c.Key("platform-forward"), iconForward, 18, p.muted, "前进").Disabled(!h.CanForward()).Clicked() {
+		if h.CanForward() && iconButton(c.Key("platform-forward"), iconForward, 18, colors.muted, "前进").Clicked() {
 			h.Forward()
 			h.host.Invalidate()
 		}
+		if h.sidebarMode == "" {
+			if h.route.Page == PageSettings {
+				uikit.RailButton(c, h.uikitPalette(), navigation.Music[0])
+			}
+			return
+		}
+		ui.Box(c).Width(uikit.Space2)
+		style := h.uikitPalette()
 		if hidden {
-			ui.Box(c).Width(10)
-			if h.state.Connected() {
-				h.railNavItem(c, iconRadio, "推荐", Route{Page: PageRoam})
-				h.railNavItem(c, iconPlay, "发现", Route{Page: PageLibrary})
-				h.railNavItem(c, iconHeart, "我喜欢", FavoritesRoute())
-				h.railNavItem(c, iconClock, "最近播放", Route{Page: PagePlaylist, ID: backend.RecentID})
+			for _, item := range navigation.Music {
+				uikit.RailButton(c, style, item)
 			}
 		}
-		ui.Box(c).Width(240).Margin(0, 0, 0, 12).Children(func() {
-			h.searchField(c, "搜索音乐", func(query string) {
-				if query = strings.TrimSpace(query); query != "" {
-					h.navigate(Route{Page: PageSearch, Query: query, Kind: "songs"})
-				}
-			})
-		})
-	})
-	ui.Row(c.Key("page-settings")).Absolute().Top(0).Right(c.TitleBar().Right + 8).Height(topBar(c)).Gap(8).AlignItems(ui.Center).Children(func() {
-		if iconButton(c.Key("platform-settings"), iconSettings, 18, p.muted, "设置").Clicked() {
-			h.openSettingsPage()
+		ui.Box(c).Width(uikit.Space2)
+		navigation.Account(c)
+		if navigation.Search != nil {
+			h.navigationSearch(c, navigation.Search)
 		}
 	})
+	if h.route.Page != PageSettings {
+		ui.Row(c.Key("page-settings")).Absolute().Top(0).Right(titleBar.Right + 8).Height(topBar(c)).AlignItems(ui.Center).Children(func() {
+			uikit.RailButton(c, h.uikitPalette(), navigation.Settings)
+		})
+	}
 }
 
 func (h *Home) sidebarToggle(c *ui.Context) {

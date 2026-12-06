@@ -4,6 +4,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/waygu-music-plugin/sdk/pluginapi"
@@ -387,16 +388,22 @@ func (h *Home) playerBar(c *ui.Context) {
 
 	// A floating dock capsule over the foot of the page, frost glass over
 	// whatever scrolls beneath it: Apple's dock carries this shape, and the
-	// island keeps the player's controls together.
+	// island keeps the player's controls together. It stays inside the
+	// content's column, so that it never covers the navigation.
 	width, _ := c.Size()
 	height := dockHeight(c)
-	inset := float32(4)
-	ui.Box(c.Key("player-dock")).Absolute().Left(inset).Right(inset).Bottom(dockInset/2).
-		Height(height).Radius(8).Background(p.sidebar).
-		Border(1, p.hairline)
+	side := h.sideWidth()
+	available := width - side - 2*dockInset
+	barWidth := min(available, max(float32(560), min(float32(1040), available*0.96)))
+	rightInset := (width - side - barWidth) / 2
+	leftInset := side + rightInset
+	ui.Box(c.Key("player-dock")).Absolute().Left(leftInset).Right(rightInset).Bottom(dockInset/2).
+		Height(height).Radius(playerBarRadius).
+		Material(glass.Glass{Style: glass.Regular, Tint: p.bg.Alpha(h.materialOpacity())}).
+		Border(1, p.hairline).Shadow(0, 18, 44, -12, p.cardShade)
 	const controls = 2*32 + 4
 	coverSize := height - 20
-	ui.Row(c.Key("dock-controls")).Absolute().Left(inset).Right(inset).Bottom(dockInset/2).Height(height).
+	ui.Row(c.Key("dock-controls")).Absolute().Left(leftInset).Right(rightInset).Bottom(dockInset/2).Height(height).
 		Padding(10, 16, 2, 16).Gap(12).AlignItems(ui.Center).Children(func() {
 		// What plays.
 		ui.Row(c).Grow(1).Basis(0).MinWidth(150).Children(func() {
@@ -453,7 +460,7 @@ func (h *Home) playerBar(c *ui.Context) {
 
 		// Cast and volume.
 		ui.Row(c).Grow(1).Basis(0).MinWidth(controls).Justify(ui.End).AlignItems(ui.Center).Gap(4).Children(func() {
-			if tr != nil && width >= 960 {
+			if tr != nil && barWidth >= 720 {
 				ui.Text(c, clock(pl.Position())+" / "+clock(pl.Duration())).FontSize(11).FontFeatures("tnum").TextColor(p.faint).SingleLine().Margin(0, 8, 0, 0)
 			}
 			if iconButton(c.Key("dock-lyrics"), iconLyrics, 18, p.text.Alpha(0.75), "歌词").Disabled(tr == nil).Clicked() {
@@ -465,7 +472,7 @@ func (h *Home) playerBar(c *ui.Context) {
 		})
 	})
 	h.scrubber(c.Key("bar-scrub"), &h.barScrub, p.press, p.accent, 12, ui.Transparent).
-		Absolute().Left(inset + 16).Right(inset + 16).Bottom(dockInset/2 + height - 12).Disabled(tr == nil || pl.Duration() <= 0)
+		Absolute().Left(leftInset + 16).Right(rightInset + 16).Bottom(dockInset/2 + height - 12).Disabled(tr == nil || pl.Duration() <= 0)
 }
 
 func dockHeight(c *ui.Context) float32 {
