@@ -71,8 +71,8 @@ func (h *Home) applicationMenu() *mygo.Menu {
 			{Label: "风格", Click: openPage(Route{Page: PageGenres})},
 			{Label: "专辑", Click: openPage(Route{Page: PageAlbums})},
 			{Label: "歌手", Click: openPage(Route{Page: PageArtists})},
-			{Label: "漫游", Click: openPage(Route{Page: PageRoam})},
-			{Label: "在线发现", Click: openPage(Route{Page: PageDiscover})},
+			{Label: "推荐", Click: openPage(Route{Page: PageRoam})},
+			{Label: "发现", Click: openPage(Route{Page: PageLibrary})},
 		}},
 		{Label: "控制", Submenu: []*mygo.MenuItem{
 			{Label: "播放/暂停", Click: run(func() { h.host.Playback().TogglePlay() })},

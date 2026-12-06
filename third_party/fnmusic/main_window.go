@@ -1,6 +1,7 @@
 package fnmusic
 
 import (
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -69,16 +70,40 @@ func (h *Home) mainWindow(c *ui.Context) {
 		h.eqSettings = h.host.EqualizerSettings()
 	}
 
+	root := ui.Box(c).Fill()
 	theme := *c.Theme()
+	roaming := h.route.Page == PageRoam && h.state.Connected()
+	var roamColor, onRoam ui.Color
+	if roaming {
+		roamColor = h.roamColor(root, pl.Current(), theme.Background)
+		onRoam = roamForeground(roamColor)
+		if onRoam == white {
+			theme = *ui.DarkTheme()
+		} else {
+			theme = *ui.LightTheme()
+		}
+	}
 	// Apply the listener's theme color choice before deriving the palette,
 	// so accent, its hover/pressed states and derived colors follow it.
 	accent := themeColor(h.themeColor, theme.Dark)
+	if roaming {
+		accent = onRoam
+	}
 	theme.Accent = accent
 	theme.AccentHover = accent.Mix(ui.RGB(255, 255, 255), 0.10)
 	theme.AccentPressed = accent.Mix(ui.RGB(0, 0, 0), 0.12)
 	theme.AccentText = onAccentColor(accent)
 	theme.Selection = accent.Alpha(0.3)
 	h.pal = paletteFor(&theme)
+	if roaming {
+		root.Gradient(roamColor, roamColor.Mix(onRoam, 0.04), 0)
+		h.pal.bg, h.pal.sidebar, h.pal.text = roamColor, roamColor.Mix(onRoam, 0.06), onRoam
+		h.pal.muted, h.pal.faint = onRoam.Alpha(0.82), onRoam.Alpha(0.62)
+		theme.Background, theme.Surface = h.pal.bg, h.pal.sidebar
+		theme.Text, theme.TextMuted = h.pal.text, h.pal.muted
+		theme.SurfaceHover, theme.SurfacePressed = h.pal.hover.Over(h.pal.bg), h.pal.press.Over(h.pal.bg)
+		theme.Border = h.pal.hairline
+	}
 	p := h.pal
 	c.SetTheme(&theme)
 	h.shortcuts(c, pl)
@@ -86,7 +111,6 @@ func (h *Home) mainWindow(c *ui.Context) {
 	if c.Vibrancy() {
 		c.Root().Background(ui.Transparent)
 	}
-	root := ui.Box(c).Fill()
 	if !c.Focused(h.searchInput) {
 		root.OnShortcut(0, ui.KeySpace, pl.TogglePlay)
 		c.OnShortcut(0, ui.KeySpace, pl.TogglePlay)
@@ -100,7 +124,7 @@ func (h *Home) mainWindow(c *ui.Context) {
 			}
 			if width := h.sideWidth(); width > 0 {
 				side := ui.Column(c).Width(width)
-				if !c.Vibrancy() {
+				if roaming || !c.Vibrancy() {
 					side.Background(p.sidebar)
 				}
 				side.Children(func() {
@@ -108,14 +132,13 @@ func (h *Home) mainWindow(c *ui.Context) {
 					if h.sidebarMode == "collapse" {
 						ui.Column(c).Fill().Padding(topBar(c), 8, bottom+12, 8).Gap(8).AlignItems(ui.Center).Children(func() {
 							if h.state.Connected() {
-								h.railNavItem(c, iconNote, "音乐库", Route{Page: PageLibrary})
+								h.railNavItem(c, iconRadio, "推荐", Route{Page: PageRoam})
+								h.railNavItem(c, iconPlay, "发现", Route{Page: PageLibrary})
 								h.railNavItem(c, iconHeart, "我喜欢", FavoritesRoute())
 								h.railNavItem(c, iconClock, "最近播放", Route{Page: PagePlaylist, ID: backend.RecentID})
 							} else {
 								h.railNavItem(c, iconServer, "连接", Route{Page: PageLibrary})
 							}
-							ui.Box(c).Grow(1)
-							h.railNavItem(c, iconSettings, "设置", Route{Page: PageSettings})
 						})
 						if c.TitleBar().Left == 0 {
 							ui.Row(c.Key("rail-header")).Absolute().Top(0).Left(0).Right(0).Height(topBar(c)).Center().Children(func() {
@@ -132,7 +155,10 @@ func (h *Home) mainWindow(c *ui.Context) {
 					}
 				})
 			}
-			main := ui.Box(c.Key("main")).Grow(1).MinWidth(0).Background(p.bg)
+			main := ui.Box(c.Key("main")).Grow(1).MinWidth(0)
+			if !roaming {
+				main.Background(p.bg)
+			}
 			if h.sideWidth() > 0 {
 				main.BorderWidth(0, 0, 0, 1).BorderColor(p.hairline)
 			}
@@ -192,9 +218,6 @@ func (h *Home) pageTop(c *ui.Context) {
 	edge.Opacity(edgeShown(edge, h.underTop))
 	hidden := h.sidebarMode == "hidden"
 	needsExpand := h.sidebarMode == "collapse" && c.TitleBar().Left > 0
-	if !hidden && !needsExpand && !h.CanBack() && !h.CanForward() {
-		return
-	}
 	ui.Row(c.Key("page-navigation")).Absolute().Top(0).Left(max(20, c.TitleBar().Left+8-h.sideWidth())).Height(topBar(c)).AlignItems(ui.Center).Children(func() {
 		if needsExpand {
 			h.sidebarToggle(c)
@@ -207,18 +230,30 @@ func (h *Home) pageTop(c *ui.Context) {
 			h.Back()
 			h.host.Invalidate()
 		}
-		if h.CanForward() && iconButton(c.Key("platform-forward"), iconForward, 18, p.muted, "前进").Clicked() {
+		if iconButton(c.Key("platform-forward"), iconForward, 18, p.muted, "前进").Disabled(!h.CanForward()).Clicked() {
 			h.Forward()
 			h.host.Invalidate()
 		}
 		if hidden {
 			ui.Box(c).Width(10)
-			h.railNavItem(c, iconNote, "音乐库", Route{Page: PageLibrary})
 			if h.state.Connected() {
+				h.railNavItem(c, iconRadio, "推荐", Route{Page: PageRoam})
+				h.railNavItem(c, iconPlay, "发现", Route{Page: PageLibrary})
 				h.railNavItem(c, iconHeart, "我喜欢", FavoritesRoute())
 				h.railNavItem(c, iconClock, "最近播放", Route{Page: PagePlaylist, ID: backend.RecentID})
 			}
-			h.railNavItem(c, iconSettings, "设置", Route{Page: PageSettings})
+		}
+		ui.Box(c).Width(240).Margin(0, 0, 0, 12).Children(func() {
+			h.searchField(c, "搜索音乐", func(query string) {
+				if query = strings.TrimSpace(query); query != "" {
+					h.navigate(Route{Page: PageSearch, Query: query, Kind: "songs"})
+				}
+			})
+		})
+	})
+	ui.Row(c.Key("page-settings")).Absolute().Top(0).Right(c.TitleBar().Right + 8).Height(topBar(c)).Gap(8).AlignItems(ui.Center).Children(func() {
+		if iconButton(c.Key("platform-settings"), iconSettings, 18, p.muted, "设置").Clicked() {
+			h.openSettingsPage()
 		}
 	})
 }

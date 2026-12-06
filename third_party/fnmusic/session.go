@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/waygu-music-plugin/sdk/pluginapi"
 	backend "github.com/waygu-music-plugin/fnmusic/internal/client"
+	"github.com/waygu-music-plugin/sdk/pluginapi"
 )
 
 // connect signs in and publishes the client for the current attempt.

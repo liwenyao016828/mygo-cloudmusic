@@ -33,18 +33,21 @@ func (h *Home) sidebar(c *ui.Context) {
 	if h == nil || h.host == nil || h.state == nil {
 		return
 	}
-	h.searchField(c, "搜索歌曲、歌手、播客", func(query string) {
-		if query = strings.TrimSpace(query); query != "" {
-			h.navigate(Route{Page: PageSearch, Query: query, Kind: "songs"})
-		}
+	username := strings.TrimSpace(toConnectionConfig(h.state.Config()).Username)
+	if username == "" {
+		username = "未登录"
+	}
+	ui.Row(c.Key("brand")).Padding(6, 0, 18, 8).Children(func() {
+		h.accountRow(c, username, h.connectionStatus(), h.accountActions())
 	})
-	ui.Scroll(c.Key("fnmusic-nav")).TrackScroll(&h.navScroll).Grow(1).Margin(0, -6).Padding(0, 6).Gap(4).Children(func() {
+	ui.Scroll(c.Key("fnmusic-nav")).TrackScroll(&h.navScroll).Grow(1).Margin(0, -6).Padding(0, 6).Gap(9).Children(func() {
 		if h.state.Connecting() {
 			h.sidebarLoading(c)
 		} else if !h.state.Connected() {
 			h.navItem(c, iconServer, "连接飞牛音乐", Route{Page: PageLibrary})
 		} else {
-			h.navItem(c, iconNote, "音乐库", Route{Page: PageLibrary})
+			h.navItem(c, iconRadio, "推荐", Route{Page: PageRoam})
+			h.navItem(c, iconPlay, "发现", Route{Page: PageLibrary})
 			h.navItem(c, iconHeart, "我喜欢", FavoritesRoute())
 			h.navItem(c, iconClock, "最近播放", Route{Page: PagePlaylist, ID: backend.RecentID})
 		}
@@ -52,31 +55,18 @@ func (h *Home) sidebar(c *ui.Context) {
 			h.navItem(c, iconSearch, "搜索结果", h.route)
 		}
 	})
-	cfg := toConnectionConfig(h.state.Config())
-	username, status := cfg.Username, "未连接"
-	if h.state.Connecting() {
-		if username == "" {
-			username = "飞牛音乐"
-		}
-		status = "正在连接…"
+}
+
+func (h *Home) connectionStatus() string {
+	switch {
+	case h.state.Connecting():
+		return "正在连接…"
+	case h.state.Connected():
+		return "已连接"
+	case h.state.Error() != nil:
+		return "连接失败"
 	}
-	if username == "" {
-		username = "飞牛音乐（未连接）"
-	}
-	connected := h.state.Connected()
-	if connected {
-		if username == "飞牛音乐（未连接）" {
-			username = "飞牛音乐"
-		}
-		status = "飞牛音乐"
-		if err := h.state.Error(); err != nil {
-			status = "连接失败"
-		}
-	} else if err := h.state.Error(); err != nil {
-		status = "连接失败"
-	}
-	actions := h.accountActions()
-	h.accountRow(c, username, status, actions)
+	return "未连接"
 }
 
 // sidebarLoading keeps the configured platform layout stable while the first

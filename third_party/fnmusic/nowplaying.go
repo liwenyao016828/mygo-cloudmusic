@@ -407,7 +407,11 @@ func (view *Home) lyricsPane(c *ui.Context, tr *pluginapi.Track, h float32) {
 				lyricsSkeleton(c, npShimmer(c))
 				return
 			}
-			ui.Text(c, "纯音乐，请欣赏").FontSize(24).FontWeight(700).TextColor(white.Alpha(0.4))
+			foreground := white
+			if !view.nowPlaying && view.route.Page == PageRoam {
+				foreground = view.pal.text
+			}
+			ui.Text(c, "纯音乐，请欣赏").FontSize(24).FontWeight(700).TextColor(foreground.Alpha(0.7))
 		})
 
 		return
@@ -426,7 +430,11 @@ func (view *Home) lyricsPane(c *ui.Context, tr *pluginapi.Track, h float32) {
 
 	scroll := ui.Scroll(c.Key("lyrics")).Grow(1).TrackScroll(&view.lyricScroll).Padding(0, 8, h*0.5, 0)
 
-	view.timedLines(c, scroll, lines, pos, cur, lag, linesStyle{size: 30, weight: 800, lineHeight: 1.25}, nil)
+	foreground := white
+	if !view.nowPlaying && view.route.Page == PageRoam {
+		foreground = view.pal.text
+	}
+	view.timedLines(c, scroll, lines, pos, cur, lag, linesStyle{size: 30, weight: 800, lineHeight: 1.25, foreground: foreground}, nil)
 }
 
 // linesStyle is how timedLines sets its lines: the size, weight and
@@ -435,6 +443,7 @@ type linesStyle struct {
 	size       float32
 	weight     int
 	lineHeight float32
+	foreground ui.Color
 }
 
 // timedLines fills scroll with lines that follow the track playing at
@@ -445,6 +454,10 @@ type linesStyle struct {
 func (view *Home) timedLines(c *ui.Context, scroll ui.Element, lines []lyrics.Line, pos time.Duration, cur int, lag float32, st linesStyle, foot func()) {
 	pl := view.host.Playback()
 	var active ui.Element
+	foreground := st.foreground
+	if foreground.A == 0 {
+		foreground = white
+	}
 	scroll.Children(func() {
 		ui.Column(c).Gap(6).Translate(0, -lag).Children(func() {
 			for i, l := range lines {
@@ -457,7 +470,7 @@ func (view *Home) timedLines(c *ui.Context, scroll ui.Element, lines []lyrics.Li
 					alpha = 0.55
 				}
 				if line.Hovered() {
-					line.Background(white.Alpha(0.06))
+					line.Background(foreground.Alpha(0.06))
 				}
 				scale := float32(0.94)
 				if on {
@@ -475,7 +488,7 @@ func (view *Home) timedLines(c *ui.Context, scroll ui.Element, lines []lyrics.Li
 							ui.RichText(c.Key("words")).FontSize(st.size).FontWeight(st.weight).LineHeight(st.lineHeight).LetterSpacing(-0.4).Children(func() {
 								for wi, wd := range l.Words {
 									lit := clamp01(float32((pos - wd.Start).Seconds() / max(0.05, (wd.End-wd.Start).Seconds())))
-									ui.Text(c.Key(wi), wd.Text).TextColor(white.Alpha(0.38 + 0.62*lit))
+									ui.Text(c.Key(wi), wd.Text).TextColor(foreground.Alpha(0.38 + 0.62*lit))
 								}
 							})
 							if pl.Playing() {
@@ -483,10 +496,10 @@ func (view *Home) timedLines(c *ui.Context, scroll ui.Element, lines []lyrics.Li
 								c.After(40 * time.Millisecond)
 							}
 						} else {
-							ui.Text(c, l.Text).FontSize(st.size).FontWeight(st.weight).LineHeight(st.lineHeight).LetterSpacing(-0.4).TextColor(white)
+							ui.Text(c, l.Text).FontSize(st.size).FontWeight(st.weight).LineHeight(st.lineHeight).LetterSpacing(-0.4).TextColor(foreground)
 						}
 						if l.Translation != "" {
-							ui.Text(c, l.Translation).FontSize(17).FontWeight(600).TextColor(white.Alpha(0.7))
+							ui.Text(c, l.Translation).FontSize(17).FontWeight(600).TextColor(foreground.Alpha(0.7))
 						}
 					})
 				})

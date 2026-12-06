@@ -143,16 +143,19 @@ func (h *Home) roundCard(c *ui.Context, pl *pluginapi.Playlist, size float32) bo
 // lifts, shades and shows its play button the same.
 func (h *Home) drawnCard(c *ui.Context, name, sub string, art func(p *ui.Painter, r ui.Rect, radius float32), play func()) bool {
 	p := h.pal
-	card := ui.ButtonBase(c).Column().Gap(10).AlignItems(ui.Stretch).Justify(ui.Start).FocusRing(false).Label(name)
-	hovered := card.Hovered()
+	card := ui.ButtonBase(c).Column().Gap(10).AlignItems(ui.Stretch).Justify(ui.Start).FocusRing(false).Label(name).Cursor(ui.CursorPointer)
+	hovered := card.Hovered() || card.FocusVisible()
 	card.Children(func() {
 		box := ui.Box(c).AspectRatio(1).Radius(10)
 		lift := ui.Pose{}
 		if hovered {
-			lift = ui.Pose{Y: -3}
+			lift = ui.Pose{Y: -3, Scale: 1.02}
 			box.Shadow(0, 12, 28, -6, p.cardShade)
 		} else {
 			box.Shadow(0, 2, 8, -2, p.cardShade)
+		}
+		if card.Pressed() {
+			lift = ui.Pose{Scale: 0.97}
 		}
 		box.AnimatePose(lift, ui.Snappy)
 		box.Children(func() {
@@ -301,6 +304,10 @@ func (h *Home) prefetchCardArtwork(p *paging.Pager[pluginapi.Playlist], c *ui.Co
 }
 
 func (h *Home) coverCard(c *ui.Context, name, cover string, playCount float64, sub string, play func()) bool {
+	return h.coverCardWithCount(c, name, cover, playCount, 0, sub, play)
+}
+
+func (h *Home) coverCardWithCount(c *ui.Context, name, cover string, playCount float64, trackCount int, sub string, play func()) bool {
 	p := paletteFor(c.Theme())
 	// From the top: a grid stretches the cards of a row as tall as the
 	// tallest, whose name or line under it takes two lines.
@@ -318,8 +325,14 @@ func (h *Home) coverCard(c *ui.Context, name, cover string, playCount float64, s
 		art.AnimatePose(lift, ui.Snappy)
 		art.Children(func() {
 			h.coverFill(c, cover, 400, 10)
+			if trackCount > 0 {
+				ui.Row(c.Key("track-count")).Absolute().Top(8).Left(8).Padding(2, 7).Radius(999).
+					Background(ui.RGBA(0, 0, 0, 0.62)).TextColor(white).Children(func() {
+					ui.Textf(c, "%d 首", trackCount).FontSize(10.5).FontWeight(600)
+				})
+			}
 			if playCount > 0 {
-				ui.Row(c).Absolute().Top(8).Right(8).Padding(2, 7).Radius(999).Gap(3).AlignItems(ui.Center).
+				ui.Row(c.Key("play-count")).Absolute().Top(8).Right(8).Padding(2, 7).Radius(999).Gap(3).AlignItems(ui.Center).
 					Background(ui.RGBA(0, 0, 0, 0.35)).TextColor(ui.RGB(255, 255, 255)).Children(func() {
 					ui.Icon(c, iconHeadset).Size(10, 10)
 					ui.Text(c, plays(playCount)).FontSize(10.5).FontWeight(600)

@@ -2,8 +2,8 @@ package fnmusic
 
 import (
 	"fmt"
-	"github.com/waygu-music-plugin/sdk/pluginapi/paging"
 	backend "github.com/waygu-music-plugin/fnmusic/internal/client"
+	"github.com/waygu-music-plugin/sdk/pluginapi/paging"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/waygu-music-plugin/sdk/pluginapi"

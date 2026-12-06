@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 
+	"github.com/waygu-music-plugin/fnmusic/internal/client"
 	"github.com/waygu-music-plugin/sdk/pluginapi"
 	"github.com/waygu-music-plugin/sdk/pluginapi/paging"
-	"github.com/waygu-music-plugin/fnmusic/internal/client"
 )
 
 const (

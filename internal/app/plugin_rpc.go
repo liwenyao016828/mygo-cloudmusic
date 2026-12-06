@@ -128,7 +128,7 @@ func (r pluginReverse) apply(in PluginHostCall, reply *PluginHostReply) error {
 			reply.Session = &session
 		}
 	case "session-restore":
-		if in.Session == nil || !a.processOwnsTracks(in.Session.Queue) {
+		if in.Session == nil || !in.Session.ValidQueue() || !a.processOwnsTracks(in.Session.Queue) {
 			return platformrpc.Failure{Code: "invalid-queue"}
 		}
 		p.Restore(*in.Session)

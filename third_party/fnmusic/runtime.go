@@ -265,7 +265,7 @@ func fromConnectionConfig(c connectionConfig) backend.Config {
 	return backend.Config{Address: c.Address, Username: c.Username, PassHash: c.PassHash, AccessCode: c.AccessCode, DeviceID: c.DeviceID, Mode: c.Mode, HTTPS: c.HTTPS}
 }
 
-func (a *Adapter) connectOnActivation(event appplatform.Activation) {
+func (a *Adapter) connectOnActivation(event appplatform.Activation, playback appplatform.PlaybackContinuity) {
 	rt := a.runtime
 	if !rt.Configured() {
 		return
@@ -286,13 +286,17 @@ func (a *Adapter) connectOnActivation(event appplatform.Activation) {
 	cfg := rt.Config()
 	go func() {
 		if !event.ColdStart {
-			_ = rt.Connect(event.Context, cfg)
+			if rt.Connect(event.Context, cfg) == nil {
+				a.resumeSession(event.Context, playback)
+			}
 			return
 		}
 		err := appplatform.Retry(event.Context, []time.Duration{0, 1500 * time.Millisecond, 3 * time.Second}, func(ctx context.Context) error {
 			return rt.Connect(ctx, cfg)
 		})
-		if err != nil && !errors.Is(err, context.Canceled) {
+		if err == nil {
+			a.resumeSession(event.Context, playback)
+		} else if !errors.Is(err, context.Canceled) {
 			a.home.host.Post(func() {
 				if event.Context.Err() == nil {
 					a.home.host.Toast(err.Error())
@@ -300,6 +304,21 @@ func (a *Adapter) connectOnActivation(event appplatform.Activation) {
 			})
 		}
 	}()
+}
+
+func (a *Adapter) resumeSession(ctx context.Context, playback appplatform.PlaybackContinuity) {
+	if playback == nil {
+		return
+	}
+	gen := a.state.Generation()
+	a.home.postCurrent(gen, func() {
+		if ctx.Err() != nil || !a.state.Connected() || a.home.currentTrack() != nil {
+			return
+		}
+		if session, ok := playback.LoadSession(); ok {
+			playback.Restore(session)
+		}
+	})
 }
 
 // AudioPreferences returns the Feiniu-specific ReplayGain setting.

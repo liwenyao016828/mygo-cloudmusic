@@ -31,8 +31,10 @@ func Start(start pluginapi.Startup) pluginapi.Adapter {
 			}
 		}
 	}
+	var continuity pluginapi.PlaybackContinuity
 	start.RegisterLifecycle(pluginapi.Lifecycle{
-		Activate: func(ctx context.Context, _ pluginapi.PlaybackContinuity) {
+		Activate: func(ctx context.Context, playback pluginapi.PlaybackContinuity) {
+			continuity = playback
 			adapter.home.scope = ctx
 			adapter.state.activate(ctx)
 			adapter.home.ResetNavigation(Route{Page: PageLibrary})
@@ -41,7 +43,7 @@ func Start(start pluginapi.Startup) pluginapi.Adapter {
 			if event.Main != nil {
 				adapter.home.fullscreen.bind(event.Main, adapter.home.host.Invalidate)
 			}
-			adapter.connectOnActivation(event)
+			adapter.connectOnActivation(event, continuity)
 		},
 		Deactivate: func(switching bool) {
 			adapter.home.CloseTransient()
@@ -79,7 +81,7 @@ func Start(start pluginapi.Startup) pluginapi.Adapter {
 			AutoHideMenuBar: true,
 			BackgroundColor: "light-dark(#f4f4f6, #1c1c1f)",
 		},
-		Root: adapter.home.mainWindow,
+		Root: adapter.home.Settings,
 	})
 	start.RegisterMenu(pluginapi.ApplicationMenu, adapter.home.applicationMenu)
 	start.RegisterMenu(pluginapi.TrayMenu, adapter.home.trayMenu)

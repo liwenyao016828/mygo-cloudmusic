@@ -1,13 +1,204 @@
 package fnmusic
 
 import (
+	"context"
+	"fmt"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	backend "github.com/waygu-music-plugin/fnmusic/internal/client"
 	"github.com/waygu-music-plugin/sdk/pluginapi"
+	"github.com/waygu-music-plugin/sdk/pluginapi/paging"
 	"github.com/waygu-music-plugin/sdk/plugintest"
 )
+
+// Opening recommendation leaves the playing queue and position intact until the listener starts roaming.
+func TestRecommendationNavigationKeepsPlayback(t *testing.T) {
+	host := plugintest.NewHost(ID)
+	state := NewState()
+	client, err := backend.New(backend.Config{Address: "http://127.0.0.1:1", Username: "试听账号"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := state.Attach(client); err != nil {
+		t.Fatal(err)
+	}
+	home := NewHome(state, host)
+	scope, cancel := context.WithCancel(context.Background())
+	cancel()
+	home.scope = scope
+	home.ResetNavigation(Route{Page: PageLibrary})
+	tracks := []pluginapi.Track{{ID: 1, Name: "当前歌曲", Duration: 180000}, {ID: 2, Name: "队列中的下一首"}}
+	host.Engine.PlayQueue(tracks, 0)
+	host.Engine.Seek(24 * time.Second)
+	view := ui.NewTester(home.mainWindow, 1000, 700)
+	if err := view.Click("推荐"); err != nil {
+		t.Fatal(err)
+	}
+	if home.Route().Page != PageRoam || home.roamStarting || host.Engine.Radio() != "" {
+		t.Fatal("entering recommendation requested roaming")
+	}
+	if current, queue := host.Engine.Current(), host.Engine.Queue(); current == nil || current.ID != 1 || len(queue) != 2 || queue[1].ID != 2 || !host.Engine.Playing() || host.Engine.Position() != 24*time.Second {
+		t.Fatal("entering recommendation changed the active playback")
+	}
+	if err := view.Click("开始漫游"); err != nil {
+		t.Fatal(err)
+	}
+	if !home.roamStarting {
+		t.Fatal("explicitly starting roaming did not request it")
+	}
+}
+
+// The shelf arrows keep scrolling in either direction when they reach the first or last item.
+func TestTreasureShelfArrows(t *testing.T) {
+	home := NewHome(NewState(), plugintest.NewHost(ID))
+	playlists := make([]pluginapi.Playlist, 12)
+	for index := range playlists {
+		playlists[index] = pluginapi.Playlist{ID: int64(index + 1), Name: fmt.Sprintf("歌单 %d", index+1)}
+	}
+	view := ui.NewTester(func(c *ui.Context) {
+		ui.Column(c).Fill().Padding(36).Children(func() { home.treasureShelf(c, playlists) })
+	}, 850, 360)
+	strip := &home.treasureScroll
+	const stride = 162 + discoveryStripGap
+	click := func(label string, want int) {
+		t.Helper()
+		if err := view.Click(label); err != nil {
+			t.Fatal(err)
+		}
+		view.Advance(time.Second)
+		view.Frame()
+		if got := int((strip.scroll.X+0.5)/stride) % len(playlists); got != want {
+			t.Fatalf("%s: first item = %d, want %d (offset %v)", label, got, want, strip.scroll.X)
+		}
+	}
+	click("向左滚动歌单", len(playlists)-1)
+	click("向左滚动歌单", len(playlists)-2)
+	click("向右滚动歌单", len(playlists)-1)
+	click("向右滚动歌单", 0)
+	click("向右滚动歌单", 1)
+	click("向左滚动歌单", 0)
+	view.Move(400, 140)
+	view.Wheel(400, 140, -stride, 0)
+	view.Advance(100 * time.Millisecond)
+	view.Advance(time.Second)
+	if got := int((strip.scroll.X+0.5)/stride) % len(playlists); got != len(playlists)-1 {
+		t.Fatalf("horizontal wheel did not scroll through the seam: first item = %d, offset %v", got, strip.scroll.X)
+	}
+}
+
+// Scrolling the featured charts left from the first chart exposes the last chart and its play button.
+func TestFeaturedChartsWrapToPlayableLastChart(t *testing.T) {
+	host := plugintest.NewHost(ID)
+	home := NewHome(NewState(), host)
+	charts := []pluginapi.Playlist{{ID: 1, Name: "热歌榜", Ref: "first"}, {ID: 2, Name: "新歌榜", Ref: "middle"}, {ID: 3, Name: "末尾榜单", Ref: "last"}}
+	pages := paging.New[pluginapi.Track](PageSize, 0, nil, nil)
+	pages.Land(0, []pluginapi.Track{{ID: 27, Name: "末尾榜单的歌曲"}}, 1)
+	home.state.Catalog().Lists[3] = &List{ID: 3, Spec: Spec{Kind: ListPlaylist}, Pages: pages}
+	view := ui.NewTester(func(c *ui.Context) {
+		ui.Column(c).Fill().Padding(36).Children(func() { home.featuredCharts(c, charts) })
+	}, 640, 350)
+	if err := view.Click("向左滚动榜单"); err != nil {
+		t.Fatal(err)
+	}
+	view.Advance(time.Second)
+	view.Frame()
+	if err := view.Click("播放末尾榜单"); err != nil {
+		t.Fatal(err)
+	}
+	if current := host.Engine.Current(); current == nil || current.ID != 27 || !host.Engine.Playing() {
+		t.Fatalf("wrapped chart did not start playing: %v", current)
+	}
+}
+
+// A banner clicked before tracks load must start playback when its page arrives.
+func TestDiscoveryBannerPlaysAfterLoad(t *testing.T) {
+	host := plugintest.NewHost(ID)
+	home := NewHome(NewState(), host)
+	playlist := pluginapi.Playlist{ID: 42, Name: "测试歌单"}
+	pages := paging.New[pluginapi.Track](PageSize, 0, nil, nil)
+	home.state.Catalog().Lists[playlist.ID] = &List{ID: playlist.ID, Spec: Spec{Kind: ListPlaylist}, Pages: pages}
+	view := ui.NewTester(func(c *ui.Context) { home.discoverBanners(c, []discoveryBanner{{playlist: playlist}}) }, 850, 300)
+	if err := view.Click("播放歌单：测试歌单"); err != nil {
+		t.Fatal(err)
+	}
+	pages.Land(0, []pluginapi.Track{{ID: 123, Name: "测试歌曲"}}, 1)
+	if current := host.Engine.Current(); current == nil || current.ID != 123 || !host.Engine.Playing() {
+		t.Fatalf("loaded playlist did not start playing: %v", current)
+	}
+}
+
+// Reopening discovery picks a different chart while ordinary rebuilds keep the current banner and its playback target.
+func TestHotBannerRotatesOnReentry(t *testing.T) {
+	host := plugintest.NewHost(ID)
+	home := NewHome(NewState(), host)
+	charts := []pluginapi.Playlist{
+		{ID: 31, Name: "热歌榜", Ref: "online:playlist:public:e:b:chart:热歌"},
+		{ID: 32, Name: "新歌榜", Ref: "online:playlist:public:f:b:chart:新歌"},
+	}
+	for _, chart := range charts {
+		pages := paging.New[pluginapi.Track](PageSize, 0, nil, nil)
+		pages.Land(0, []pluginapi.Track{{ID: chart.ID + 100, Name: chart.Name}}, 1)
+		home.state.Catalog().Lists[chart.ID] = &List{ID: chart.ID, Spec: Spec{Kind: ListPlaylist}, Pages: pages}
+	}
+	home.ResetNavigation(Route{Page: PageLibrary})
+	view := ui.NewTester(func(c *ui.Context) { home.discoverBanners(c, home.discoveryBanners(nil, charts)) }, 850, 300)
+	first := home.discoveryHot.id
+	view.Frame()
+	if home.discoveryHot.id != first {
+		t.Fatal("redrawing changed the selected chart")
+	}
+	home.Open(Route{Page: PageRoam})
+	home.Back()
+	view.Frame()
+	if home.discoveryHot.id == first {
+		t.Fatal("returning to discovery selected the same chart")
+	}
+	for _, chart := range charts {
+		if chart.ID != home.discoveryHot.id {
+			continue
+		}
+		if err := view.Click("播放歌单：" + chart.Name); err != nil {
+			t.Fatal(err)
+		}
+		if current := host.Engine.Current(); current == nil || current.ID != chart.ID+100 {
+			t.Fatalf("hot banner did not play its selected chart: %v", current)
+		}
+		return
+	}
+	t.Fatal("hot banner selected a chart outside the available catalog")
+}
+
+// Both chart layouts play from the chosen row or from the first song for a whole-chart click.
+func TestDiscoveryChartPlayback(t *testing.T) {
+	host := plugintest.NewHost(ID)
+	home := NewHome(NewState(), host)
+	chart := pluginapi.Playlist{ID: 42, Name: "热歌榜", Ref: "online:playlist:public:e:b:chart:热歌"}
+	tracks := []pluginapi.Track{{ID: 123, Name: "第一首"}, {ID: 124, Name: "第二首"}}
+	catalog := home.state.Catalog()
+	catalog.discoveryPreview(chart.Ref).Land(0, tracks, len(tracks))
+	pages := paging.New[pluginapi.Track](PageSize, 0, nil, nil)
+	pages.Land(0, tracks, len(tracks))
+	catalog.Lists[chart.ID] = &List{ID: chart.ID, Spec: Spec{Kind: ListPlaylist}, Pages: pages}
+	view := ui.NewTester(func(c *ui.Context) {
+		ui.Column(c).Fill().Children(func() {
+			home.chartPreviewCard(c.Key("featured"), chart)
+			home.chartSongList(c.Key("songs"), []pluginapi.Playlist{chart})
+		})
+	}, 850, 400)
+	for _, click := range []struct {
+		label string
+		want  int64
+	}{{"第二首", 124}, {"播放热歌榜", 123}, {"播放：第二首", 124}, {"播放榜单：热歌榜", 123}} {
+		if err := view.Click(click.label); err != nil {
+			t.Fatal(err)
+		}
+		if current := host.Engine.Current(); current == nil || current.ID != click.want || !host.Engine.Playing() {
+			t.Fatalf("%q did not start track %d: %v", click.label, click.want, current)
+		}
+	}
+}
 
 // Hidden navigation must still open settings from the library with no back history.
 func TestHiddenSidebarOpensSettings(t *testing.T) {

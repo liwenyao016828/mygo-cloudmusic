@@ -4,7 +4,6 @@ import (
 	"math"
 	"time"
 
-	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/waygu-music-plugin/sdk/pluginapi"
@@ -391,11 +390,10 @@ func (h *Home) playerBar(c *ui.Context) {
 	// island keeps the player's controls together.
 	width, _ := c.Size()
 	height := dockHeight(c)
-	inset := (width - min(width-2*dockInset, max(float32(640), min(float32(1040), width*0.76)))) / 2
+	inset := float32(4)
 	ui.Box(c.Key("player-dock")).Absolute().Left(inset).Right(inset).Bottom(dockInset/2).
-		Height(height).Radius(playerBarRadius).
-		Material(glass.Glass{Style: glass.Regular, Tint: p.bg.Alpha(0.24)}).
-		Border(1, p.hairline).Shadow(0, 18, 44, -12, p.cardShade)
+		Height(height).Radius(8).Background(p.sidebar).
+		Border(1, p.hairline)
 	const controls = 2*32 + 4
 	coverSize := height - 20
 	ui.Row(c.Key("dock-controls")).Absolute().Left(inset).Right(inset).Bottom(dockInset/2).Height(height).
@@ -444,18 +442,26 @@ func (h *Home) playerBar(c *ui.Context) {
 			if info.Clicked() {
 				h.nowPlaying = true
 			}
-			h.likeButton(c.Key("like"), tr, 16, p.muted).Margin(0, 0, 0, 4).Shrink(0)
 		})
 
-		h.transport(c, p.text, p.muted, p.accent, 18, true)
+		ui.Row(c).Grow(1).Basis(0).Justify(ui.Center).AlignItems(ui.Center).Gap(8).Children(func() {
+			if tr != nil {
+				h.likeButton(c.Key("dock-like"), tr, 18, p.muted)
+			}
+			h.transport(c, p.text, p.muted, p.accent, 18, true)
+		})
 
 		// Cast and volume.
 		ui.Row(c).Grow(1).Basis(0).MinWidth(controls).Justify(ui.End).AlignItems(ui.Center).Gap(4).Children(func() {
 			if tr != nil && width >= 960 {
 				ui.Text(c, clock(pl.Position())+" / "+clock(pl.Duration())).FontSize(11).FontFeatures("tnum").TextColor(p.faint).SingleLine().Margin(0, 8, 0, 0)
 			}
-			h.castButton(c, p)
+			if iconButton(c.Key("dock-lyrics"), iconLyrics, 18, p.text.Alpha(0.75), "歌词").Disabled(tr == nil).Clicked() {
+				h.nowPlaying = true
+				h.choosePane(paneLyrics)
+			}
 			h.volumeButton(c, p.text.Alpha(0.75))
+			h.castButton(c, p)
 		})
 	})
 	h.scrubber(c.Key("bar-scrub"), &h.barScrub, p.press, p.accent, 12, ui.Transparent).

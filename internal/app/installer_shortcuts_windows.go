@@ -62,19 +62,31 @@ func shortcutHRESULT(status uintptr) error {
 	return nil
 }
 
-func setShortcutAppID(path, exe string) error {
+func newShellLink() (*shortcutCOM, error) {
 	class := windows.GUID{Data1: 0x00021401, Data4: [8]byte{0xc0, 0, 0, 0, 0, 0, 0, 0x46}}
 	linkIID := windows.GUID{Data1: 0x000214f9, Data4: class.Data4}
-	persistIID := windows.GUID{Data1: 0x0000010b, Data4: class.Data4}
-	storeIID := windows.GUID{Data1: 0x886d8eeb, Data2: 0x8cf2, Data3: 0x4446, Data4: [8]byte{0x8d, 0x02, 0xcd, 0xba, 0x1d, 0xbd, 0xcf, 0x99}}
-	var link, persist, store *shortcutCOM
+	var link *shortcutCOM
 	status, _, _ := shortcutOle32.NewProc("CoCreateInstance").Call(
 		uintptr(unsafe.Pointer(&class)), 0, 1, uintptr(unsafe.Pointer(&linkIID)), uintptr(unsafe.Pointer(&link)))
-	if err := shortcutHRESULT(status); err != nil {
+	return link, shortcutHRESULT(status)
+}
+
+func shellLinkPersistence(link *shortcutCOM) (*shortcutCOM, error) {
+	persistIID := windows.GUID{Data1: 0x0000010b, Data4: [8]byte{0xc0, 0, 0, 0, 0, 0, 0, 0x46}}
+	var persist *shortcutCOM
+	status := link.call(0, uintptr(unsafe.Pointer(&persistIID)), uintptr(unsafe.Pointer(&persist)))
+	return persist, shortcutHRESULT(status)
+}
+
+func setShortcutAppID(path, exe string) error {
+	storeIID := windows.GUID{Data1: 0x886d8eeb, Data2: 0x8cf2, Data3: 0x4446, Data4: [8]byte{0x8d, 0x02, 0xcd, 0xba, 0x1d, 0xbd, 0xcf, 0x99}}
+	link, err := newShellLink()
+	if err != nil {
 		return err
 	}
 	defer link.call(2)
-	if err := shortcutHRESULT(link.call(0, uintptr(unsafe.Pointer(&persistIID)), uintptr(unsafe.Pointer(&persist)))); err != nil {
+	persist, err := shellLinkPersistence(link)
+	if err != nil {
 		return err
 	}
 	defer persist.call(2)
@@ -92,6 +104,7 @@ func setShortcutAppID(path, exe string) error {
 	if !strings.EqualFold(filepath.Clean(windows.UTF16ToString(target)), filepath.Clean(exe)) {
 		return nil
 	}
+	var store *shortcutCOM
 	if err := shortcutHRESULT(link.call(0, uintptr(unsafe.Pointer(&storeIID)), uintptr(unsafe.Pointer(&store)))); err != nil {
 		return err
 	}

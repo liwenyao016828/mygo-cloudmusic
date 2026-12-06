@@ -82,7 +82,6 @@ func (h platformHost) SetAppPreferences(launch, autoplay bool, minutes int, mode
 		return
 	}
 	s := h.a.settings
-	launchChanged := launch != s.LaunchAtLogin
 	s.LaunchAtLogin, s.AutoPlayOnStart = launch, autoplay
 	if minutes < 0 {
 		minutes = 0
@@ -103,17 +102,9 @@ func (h platformHost) SetAppPreferences(launch, autoplay bool, minutes int, mode
 		}
 		s.LastNowPlayingPane = last
 	}
-	if err := s.save(); err != nil {
+	if err := h.a.saveAppPreferences(s); err != nil {
 		h.Toast(err.Error())
-		return
 	}
-	if launchChanged {
-		syncLoginShortcut(launch)
-	}
-	if h.a.tray != nil {
-		h.a.tray.SetMenu(h.a.trayMenu())
-	}
-	h.a.redraw()
 }
 
 func (h platformHost) AutoExpandMinutes() int { return h.a.settings.AutoExpandMinutes }
@@ -259,8 +250,9 @@ func (p playbackContinuity) ownsTracks(tracks []pluginapi.Track) bool {
 }
 
 func (p playbackContinuity) Restore(s pluginapi.PlaybackSession) {
-	if p.active() && p.ownsTracks(s.Queue) {
+	if p.active() && s.ValidQueue() && p.ownsTracks(s.Queue) {
 		p.a.pl.Restore(s)
+		p.a.finishStartupRestore()
 	}
 }
 func (p playbackContinuity) RadioFrom(name string, tracks []pluginapi.Track, feed pluginapi.QueueFeed) {

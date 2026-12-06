@@ -3,7 +3,37 @@ package fnmusic
 import (
 	"testing"
 	"time"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/waygu-music-plugin/sdk/pluginapi"
+	"github.com/waygu-music-plugin/sdk/plugintest"
 )
+
+type autoExpandTestHost struct{ *plugintest.Host }
+
+func (autoExpandTestHost) AppPreferences() (bool, bool, int, string, string, string) {
+	return false, false, 1, "", "", ""
+}
+func (autoExpandTestHost) SetAppPreferences(bool, bool, int, string, string, string) {}
+func (autoExpandTestHost) RememberNowPlayingPane(string)                             {}
+
+// Auto-expanding playback must not cover the recommendation player during a roam session.
+func TestAutoExpandDoesNotCoverRoam(t *testing.T) {
+	host := autoExpandTestHost{plugintest.NewHost(ID)}
+	host.Engine.PlayRadio("fnmusic-roam", []pluginapi.Track{{ID: 1, Duration: 180000}}, nil)
+	home := NewHome(NewState(), host)
+	view := ui.NewTester(home.autoExpandNowPlaying, 900, 600)
+	view.Advance(time.Minute + time.Second)
+	if home.nowPlaying {
+		t.Fatal("playback details covered the recommendation player")
+	}
+	home.route = Route{Page: PageLibrary}
+	view.Frame()
+	view.Advance(time.Minute + time.Second)
+	if !home.nowPlaying {
+		t.Fatal("playback details did not auto-expand outside recommendation")
+	}
+}
 
 func TestPlaybackTimerCountsOnlyPlayingAndTriggersOncePerTrack(t *testing.T) {
 	var timer playbackTimer

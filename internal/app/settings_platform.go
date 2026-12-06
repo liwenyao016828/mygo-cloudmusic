@@ -176,6 +176,9 @@ func (a *app) commitPlatform(id appplatform.ID, persist bool) {
 		return
 	}
 	starting := a.platformID == ""
+	if !starting {
+		a.startupRestore = false
+	}
 	a.pluginUpdates.ready = nil
 	a.stopPluginUpdateChecks()
 	wasRemote := a.localPlugins[a.platformID] != nil

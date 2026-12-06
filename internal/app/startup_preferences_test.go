@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -52,9 +53,8 @@ func TestAutoPlayResumesRestoredSession(t *testing.T) {
 	if !ok {
 		t.Fatal("saved session was not offered on startup")
 	}
+	a.startupRestore = true
 	continuity.Restore(s)
-	startupRestore.active = true
-	a.finishStartupRestore()
 	if current := a.pl.Current(); current == nil || current.ID != 7 || !a.pl.Playing() {
 		t.Fatalf("automatic playback did not resume the saved queue: %v, playing=%t", current, a.pl.Playing())
 	}
@@ -65,6 +65,7 @@ func TestAutoPlayResumesRestoredSession(t *testing.T) {
 
 // Startup preferences are persisted and exposed as tray checkboxes.
 func TestStartupPreferencesTrayToggles(t *testing.T) {
+	stubLoginShortcut(t, func(bool) error { return nil })
 	dir := t.TempDir()
 	mygo.App.SetPath(mygo.PathUserData, dir)
 	defer mygo.App.SetPath(mygo.PathUserData, "")
@@ -92,7 +93,6 @@ func TestAutoPlayOnlyAppliesAtStartup(t *testing.T) {
 	a := newTestApp()
 	a.settings = loadSettings()
 	a.settings.AutoPlayOnStart = true
-	startupRestore.active = false
 	a.pl.Cue([]pluginapi.Track{{ID: 7, Source: "owner"}})
 	a.finishStartupRestore()
 	if a.pl.Playing() {
@@ -102,6 +102,8 @@ func TestAutoPlayOnlyAppliesAtStartup(t *testing.T) {
 
 // The settings window offers the startup preferences below the plugin's own settings.
 func TestSettingsWindowShowsStartupPreferences(t *testing.T) {
+	var shortcutEnabled bool
+	stubLoginShortcut(t, func(enabled bool) error { shortcutEnabled = enabled; return nil })
 	dir := t.TempDir()
 	mygo.App.SetPath(mygo.PathUserData, dir)
 	defer mygo.App.SetPath(mygo.PathUserData, "")
@@ -126,6 +128,9 @@ func TestSettingsWindowShowsStartupPreferences(t *testing.T) {
 	if !a.settings.LaunchAtLogin {
 		t.Fatal("clicking 开机启动 in settings did not enable it")
 	}
+	if !shortcutEnabled {
+		t.Fatal("enabling the settings switch did not register the login shortcut")
+	}
 	if !view.HasText("启动后播放音乐") {
 		t.Fatal("settings window does not show 启动后播放音乐")
 	}
@@ -149,6 +154,28 @@ func TestSettingsWindowShowsStartupPreferences(t *testing.T) {
 			t.Fatal(err)
 		}
 		_ = f.Close()
+	}
+}
+
+func stubLoginShortcut(t *testing.T, update func(bool) error) {
+	t.Helper()
+	previous := updateLoginShortcut
+	updateLoginShortcut = update
+	t.Cleanup(func() { updateLoginShortcut = previous })
+}
+
+// A rejected startup shortcut must leave the switch and saved setting off.
+func TestLoginShortcutFailureKeepsSettingOff(t *testing.T) {
+	mygo.App.SetPath(mygo.PathUserData, t.TempDir())
+	t.Cleanup(func() { mygo.App.SetPath(mygo.PathUserData, "") })
+	stubLoginShortcut(t, func(bool) error { return errors.New("startup folder not writable") })
+	app := newTestApp()
+	view := ui.NewTester(app.hostSettingsSection, 560, 320)
+	if err := view.Click("开机启动开关"); err != nil {
+		t.Fatal(err)
+	}
+	if app.settings.LaunchAtLogin || loadSettings().LaunchAtLogin || app.toast == "" {
+		t.Fatal("failed shortcut was treated as enabled or silently ignored")
 	}
 }
 
@@ -182,7 +209,6 @@ func TestSettingsWindowFrameWithBuiltinPlugin(t *testing.T) {
 	}
 	_ = f.Close()
 }
-
 
 // The Windows login shortcut points at the running executable and can be removed.
 func TestWindowsLoginShortcutLifecycle(t *testing.T) {

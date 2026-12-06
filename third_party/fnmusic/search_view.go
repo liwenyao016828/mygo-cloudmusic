@@ -9,7 +9,7 @@ import (
 func (h *Home) searchField(c *ui.Context, placeholder string, submit func(string)) {
 	p := paletteFor(c.Theme())
 	history := h.host.GlobalSearchHistory()
-	field := ui.Row(c).Height(32).PaddingX(10).Gap(7).Radius(9).AlignItems(ui.Center).Margin(0, 0, 14, 0)
+	field := ui.Row(c).Height(32).PaddingX(10).Gap(7).Radius(16).AlignItems(ui.Center)
 	if c.Focused(h.searchInput) {
 		field.Background(p.bg).Shadow(0, 0, 0, 3, p.accent.Alpha(0.25)).Border(1, p.accent.Alpha(0.6))
 	} else {

@@ -11,7 +11,7 @@ import (
 func (h *Home) navItem(c *ui.Context, icon *ui.SVG, label string, r Route) {
 	p := paletteFor(c.Theme())
 	selected := h.route == r && !h.nowPlaying
-	b := ui.ButtonBase(c.Key("platform-" + label)).Height(38).PaddingX(12).Gap(11).Radius(12).
+	b := ui.ButtonBase(c.Key("platform-" + label)).Height(42).PaddingX(14).Gap(13).Radius(12).
 		AlignItems(ui.Center).Justify(ui.Start).FocusRing(false).Label(label)
 	bg := ui.Transparent
 	if selected {
@@ -92,9 +92,11 @@ func (h *Home) accountRow(c *ui.Context, username, status string, actions []Acco
 		b.Background(p.hover)
 	}
 	b.Expanded(h.accountOpen).Children(func() {
-		ui.Box(c).Size(26, 26).Radius(13).Background(p.press).Center().Children(func() {
-			ui.Icon(c, iconServer).Size(14, 14).TextColor(p.muted)
-		})
+		if h.accountLogo != nil {
+			ui.Image(c, h.accountLogo).Size(30, 30).Shrink(0).Fit(ui.Contain)
+		} else {
+			ui.Icon(c, iconNote).Size(24, 24).Shrink(0).TextColor(p.accent)
+		}
 		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(1).Children(func() {
 			ui.Text(c, username).FontSize(13).FontWeight(600).SingleLine().Shrink(1).MinWidth(0)
 			if status != "" {
@@ -108,13 +110,11 @@ func (h *Home) accountRow(c *ui.Context, username, status string, actions []Acco
 	}
 	pop := popoverColors(p.dark)
 	ui.PopoverBase(c.Key("platform-account-menu"), b, &h.accountOpen, func(panel ui.Element) {
-		panel.AttachTo(b, ui.AnchorTopStart, ui.AnchorBottomStart).Margin(0, 0, 6, 0).Padding(5).Gap(1).
+		panel.AttachTo(b, ui.AnchorBottomStart, ui.AnchorTopStart).Margin(6, 0, 0, 0).Padding(5).Gap(1).
 			Radius(12).Background(pop.fill).Border(0.5, pop.edge).Shadow(0, 8, 24, -4, ui.RGBA(0, 0, 0, 0.2)).
-			Role(ui.RoleMenu).FocusGroup(ui.Vertical).Label("账户").TransformOrigin(0.5, 1).
+			Role(ui.RoleMenu).FocusGroup(ui.Vertical).Label("账户").TransformOrigin(0.5, 0).
 			Transition(ui.ElementTransition{Animation: &ui.Snappy, Enter: &ui.Motion{Scale: 0.96, Y: 4}, Exit: &ui.Motion{Scale: 0.98}})
-		if w := b.Bounds().W; w > 0 {
-			panel.Width(w)
-		}
+		panel.Width(max(166, b.Bounds().W))
 		for i, action := range actions {
 			if action.Separator && i > 0 {
 				ui.Box(c).Height(0.5).Margin(4, 8).Background(pop.edge)

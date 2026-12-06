@@ -185,6 +185,7 @@ func drawBars(p *ui.Painter, r ui.Rect, st *barState, n int, color ui.Color, min
 
 func (h *Home) resetPageLayout() {
 	h.trackList, h.platformCardList = ui.ListState{}, ui.ListState{}
+	h.treasureScroll, h.chartScroll = loopStrip{}, loopStrip{}
 	h.platformHeroSince = time.Time{}
 	h.underTop, h.underBottom = false, false
 	h.laidOutRoute = h.route

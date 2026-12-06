@@ -44,6 +44,12 @@ type Home struct {
 	search                              string
 	sortGen                             uint64
 	navScroll                           ui.ScrollState
+	treasureScroll, chartScroll         loopStrip
+	roamStarting                        bool
+	roamTint                            ui.Color
+	discoverPlayRequest                 uint64
+	discoveryHot                        discoveryHotChart
+	accountLogo                         *ui.Bitmap
 	nameOpen                            bool
 	deleteOpen                          bool
 	name                                string
@@ -101,7 +107,7 @@ func NewHome(state *State, host Host, runtimes ...*RuntimeAdapter) *Home {
 	if runtime == nil {
 		runtime = NewRuntime(state, nil)
 	}
-	h := &Home{scope: context.Background(), state: state, host: host, runtime: runtime, route: Route{Page: PageLibrary}}
+	h := &Home{scope: context.Background(), state: state, host: host, runtime: runtime, route: Route{Page: PageRoam}}
 	h.sidebarMode = runtime.SidebarMode()
 	h.themeColor = runtime.ThemeColor()
 	h.folders = newFolderViewState(h)
@@ -158,6 +164,12 @@ func (h *Home) Open(route Route) {
 }
 
 func (h *Home) openRoute(route Route) {
+	if route.Page == PageDiscover {
+		route.Page = PageLibrary
+	}
+	if route != h.route && route == (Route{Page: PageLibrary}) {
+		h.discoveryHot.refresh = true
+	}
 	h.route = route
 	if route.Page == PageSettings {
 		h.nowPlaying = false
@@ -237,8 +249,12 @@ func (h *Home) Content(c *ui.Context) {
 		h.folderPage(c)
 	case PageGenres:
 		h.genrePage(c)
-	case PageDiscover:
-		h.discoverPage(c)
+	case PageLibrary:
+		if h.route.Kind == "tracks" {
+			h.listPage(c)
+		} else {
+			h.discoverPage(c)
+		}
 	default:
 		h.listPage(c)
 	}
@@ -260,7 +276,7 @@ func (h *Home) connectionLoading(c *ui.Context) {
 		}
 	case PageRoam:
 		h.roamSkeleton(c)
-	case PageDiscover:
+	case PageLibrary:
 		h.platformCardsSkeleton(c, CardView{})
 	default:
 		var l *List

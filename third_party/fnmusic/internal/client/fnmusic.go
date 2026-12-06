@@ -25,10 +25,10 @@ import (
 	"sync"
 	"time"
 
-	"golang.org/x/image/draw"
-	_ "golang.org/x/image/webp"
 	"github.com/waygu-music-plugin/sdk/pluginapi"
 	"github.com/waygu-music-plugin/sdk/pluginapi/network"
+	"golang.org/x/image/draw"
+	_ "golang.org/x/image/webp"
 )
 
 // Feiniu protocol client.

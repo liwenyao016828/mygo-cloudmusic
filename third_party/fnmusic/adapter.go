@@ -6,14 +6,22 @@ import (
 
 	backend "github.com/waygu-music-plugin/fnmusic/internal/client"
 	"github.com/waygu-music-plugin/sdk/pluginapi"
+	"github.com/waygu-music-plugin/sdk/pluginapi/artwork"
 )
 
 const ID = backend.PlatformID
 
-func Registration() pluginapi.Registration {
+func Registration(appIcon ...[]byte) pluginapi.Registration {
 	return pluginapi.Registration{
 		Info:  pluginapi.Info{ID: ID, Name: "飞牛音乐", Icon: iconRadio},
-		Start: Start, LegacySettingsKey: string(ID),
+		Start: func(start pluginapi.Startup) pluginapi.Adapter {
+			adapter := Start(start).(*Adapter)
+			if len(appIcon) > 0 {
+				adapter.home.accountLogo, _, _ = artwork.DecodeBitmap(appIcon[0])
+			}
+			return adapter
+		},
+		LegacySettingsKey: string(ID),
 	}
 }
 

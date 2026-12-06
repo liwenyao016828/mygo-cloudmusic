@@ -6,8 +6,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/waygu-music-plugin/sdk/pluginapi"
 	backend "github.com/waygu-music-plugin/fnmusic/internal/client"
+	"github.com/waygu-music-plugin/sdk/pluginapi"
 )
 
 // Feiniu application adapter.

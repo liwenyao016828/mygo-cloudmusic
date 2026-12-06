@@ -32,6 +32,10 @@ func (timer *playbackTimer) advance(trackID int64, elapsed time.Duration, playin
 func (timer *playbackTimer) reset() { *timer = playbackTimer{} }
 
 func (h *Home) autoExpandNowPlaying(c *ui.Context) {
+	if h.route.Page == PageRoam {
+		h.autoExpandTimer.reset()
+		return
+	}
 	prefs, ok := h.host.(appPreferences)
 	if !ok {
 		return

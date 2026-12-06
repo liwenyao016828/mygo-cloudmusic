@@ -43,9 +43,10 @@ type app struct {
 
 	appPlatformState
 
-	restored     bool
-	savedSession string
-	sessionDue   bool
+	restored       bool
+	startupRestore bool
+	savedSession   string
+	sessionDue     bool
 }
 
 // post runs fn on the main thread and redraws both windows. Without a
@@ -136,8 +137,7 @@ func run(registrations []appplatform.Registration, managed bool) error {
 			log.Print(err)
 		}
 	}
-	a := &app{cacheUsed: -1, appPlatformState: appPlatformState{platformRegistrations: registrations}}
-	startupRestore.active = true
+	a := &app{cacheUsed: -1, startupRestore: true, appPlatformState: appPlatformState{platformRegistrations: registrations}}
 	if managed {
 		a.managedPlugins = make(map[string]*managedPlugin)
 		a.localPlugins = make(map[appplatform.ID]*localPlugin)
@@ -170,7 +170,6 @@ func run(registrations []appplatform.Registration, managed bool) error {
 			log.Printf("prepare MPV runtime: %v", err)
 		}
 		a.settings = loadSettings(a.platformRegistrations...)
-		syncLoginShortcut(a.settings.LaunchAtLogin)
 		a.loadPluginRegistry()
 		a.settings.applyAppearance()
 		// Before the window: on Windows it lays out its content as it is
